@@ -39,7 +39,10 @@ def test_dashboard_monitor_default_does_not_change_explicit_or_standalone_total(
     assert inserted.chart.by == "model"
     assert inserted.chart.presentation.style == "ranking"
     assert panel.chart.by is None
+    assert panel.chart.presentation.style == "ranking"
+    assert panel.attachment_style == "mole-cat"
     assert standalone.chart.by is None
+    assert standalone.chart.presentation.style == "ranking"
 
 
 def test_dashboard_animation_panes_keep_independent_session_state() -> None:
@@ -76,7 +79,7 @@ def test_dashboard_monitor_ranking_attachment_defaults_to_mole_cat() -> None:
 
 def test_dashboard_temporal_monitor_attachment_starts_disabled() -> None:
     parser = build_parser(load_translator("en"))
-    options = _to_options(parser.parse_args(["dashboard", "--pane", "monitor --style bars"]))
+    options = _to_options(parser.parse_args(["dashboard", "--pane", "monitor --style line"]))
     pane = _new_pane(options, options.panes[0], "dashboard:pane:0", build_query_runtime())
 
     assert pane.attachment is not None
@@ -170,7 +173,7 @@ def test_dashboard_monitor_attachment_hides_outside_ranking_and_list() -> None:
     pane.component.candidate = replace(
         candidate,
         chart=replace(
-            candidate.chart, presentation=replace(candidate.chart.presentation, style="bars")
+            candidate.chart, presentation=replace(candidate.chart.presentation, style="line")
         ),
     )
     assert (

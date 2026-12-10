@@ -8,7 +8,7 @@ from ccusage_viz.i18n import Translator
 from ccusage_viz.render.base import RenderContext, styled_text
 from ccusage_viz.render.palette import get_color_scheme
 
-_TEMPORAL_MONITOR_STYLES = frozenset({"bars", "line", "step", "points", "line-points"})
+_TEMPORAL_MONITOR_STYLES = frozenset({"line"})
 _RANKING_MONITOR_STYLES = frozenset({"ranking", "ranking-dot"})
 _SEPARATOR = " · "
 

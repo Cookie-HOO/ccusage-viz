@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ccusage_viz.command_parsing.common import _COMMANDS, _TUI_COMMANDS
+from ccusage_viz.command_parsing.common import _COMMANDS, _DATASET_COMMANDS, _TUI_COMMANDS
 from ccusage_viz.command_parsing.errors import _invalid_choice_error
 from ccusage_viz.errors import UsageError
 
@@ -34,9 +34,18 @@ def probe_short_circuit(argv: list[str]) -> ShortCircuitRoute | None:
             command = f"chart {chart_kind}"
     if command == "backend" and "setup" in argv:
         command = "backend setup"
+    if command == "dataset":
+        dataset_command = next(
+            (argument for argument in argv if argument in _DATASET_COMMANDS), None
+        )
+        if dataset_command is not None:
+            command = f"dataset {dataset_command}"
     language = None
-    for index, argument in enumerate(argv[:-1]):
-        if argument == "--lang" and argv[index + 1] in {"en", "zh"}:
+    for index, argument in enumerate(argv):
+        if argument.startswith("--lang=") and argument[7:] in {"en", "zh"}:
+            language = argument[7:]
+            break
+        if argument == "--lang" and index + 1 < len(argv) and argv[index + 1] in {"en", "zh"}:
             language = argv[index + 1]
             break
     return ShortCircuitRoute(ShortCircuitKind.HELP, command, language)

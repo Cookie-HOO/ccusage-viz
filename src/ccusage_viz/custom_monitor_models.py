@@ -29,17 +29,11 @@ def custom_monitor_y_axis_max(values: list[float]) -> float:
 def custom_monitor_styles(aggregation: str, group_by: str | None = None) -> tuple[str, ...]:
     """Return the complete source-safe Monitor style cycle for an aggregation."""
     styles = (
-        "bars",
-        "line",
-        "step",
-        "points",
-        "line-points",
         "ranking",
         "ranking-dot",
         "list",
+        "line",
     )
-    if group_by is not None:
-        styles = tuple(style for style in styles if style != "bars")
     return (*styles, "cumulative-bars") if aggregation == "sum" else styles
 
 
@@ -52,9 +46,12 @@ def normalize_custom_monitor_style(
     if style in styles:
         return config
     # A value metric restored from a sum metric's state must not silently imply
-    # accumulation; ranking is the nearest non-temporal presentation.
-    fallback = "ranking" if style == "cumulative-bars" else styles[0]
-    return replace(config, presentation=replace(config.presentation, style=fallback))
+    # accumulation; ranking is the nearest non-temporal presentation. Other
+    # removed or unknown styles remain explicit failures instead of being
+    # silently rewritten when an old saved configuration is loaded.
+    if style == "cumulative-bars":
+        return replace(config, presentation=replace(config.presentation, style="ranking"))
+    raise ValueError(f"unsupported monitor presentation style: {style}")
 
 
 @dataclass(frozen=True, slots=True)

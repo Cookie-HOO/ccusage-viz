@@ -18,7 +18,7 @@ from ccusage_viz.options import MonitorConfig, is_monitor_ranking_style
 from ccusage_viz.render.base import RenderContext, styled_text
 from ccusage_viz.render.palette import get_color_scheme
 from ccusage_viz.terminal import Frame, emphasize
-from ccusage_viz.terminal_ui import controls_line, feedback_lines
+from ccusage_viz.terminal_ui import AdjustmentAction, controls_line, feedback_lines
 from ccusage_viz.text_viewport import text_viewport_overflows
 from ccusage_viz.tui.adjustments import (
     _adjustment_footer,
@@ -166,6 +166,38 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             value, color=scheme.highlight, enabled=session.dashboard_theme != "no-color"
         )
 
+    if session.layout_draft is not None:
+        rows = [help_heading(session.translator.text("status.tui_help_dashboard_layout"))]
+        for index, key in enumerate(
+            ("status.tui_help_layout_chooser", "status.tui_help_layout_draft")
+        ):
+            rows.extend(tree_node("", session.translator.text(key), (), is_last=index == 1))
+        return tuple(clip_width(line, width) for line in rows)
+
+    def settings_action_text(
+        page_name: str, action: AdjustmentAction, *, cumulative: bool = False, custom: bool = False
+    ) -> str:
+        detail_labels = ("metric", "partition", "spacing", "percentage", "custom_logs")
+        if custom:
+            detail_labels = (*detail_labels, "granularity")
+        if cumulative:
+            detail_labels = (*detail_labels, "window", "granularity")
+        for label in detail_labels:
+            if action.label == session.translator.text(f"label.adjust_{label}"):
+                suffix = (
+                    "granularity_custom"
+                    if custom and label == "granularity"
+                    else f"{label}_cumulative"
+                    if cumulative and label in {"window", "granularity"}
+                    else label
+                )
+                return session.translator.text(
+                    f"status.tui_help_parameter_{page_name}",
+                    action=action.text,
+                    detail=session.translator.text(f"status.tui_help_parameter_{suffix}"),
+                )
+        return _pane_help_action_text(page_name, action, session.translator)
+
     if session.help_overlay is not None and session.help_overlay.context != "dashboard":
         if session.help_overlay.context == "chooser":
             assert session.help_overlay.action is not None
@@ -217,7 +249,10 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
                 sections = (
                     (
                         "status.tui_help_section_selecting",
-                        (session.translator.text("status.tui_help_dataset_chooser"),),
+                        (
+                            session.translator.text("status.tui_help_dataset_chooser"),
+                            session.translator.text("status.tui_help_dataset_source_navigation"),
+                        ),
                     ),
                     (
                         "status.tui_help_section_options",
@@ -247,7 +282,10 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
                 sections = (
                     (
                         "status.tui_help_section_selecting",
-                        (session.translator.text("status.tui_help_dataset_chart_chooser"),),
+                        (
+                            session.translator.text("status.tui_help_dataset_chart_chooser"),
+                            session.translator.text("status.tui_help_dataset_chart_detail"),
+                        ),
                     ),
                     (
                         "status.tui_help_section_options",
@@ -258,7 +296,7 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
                                 if item == chart_kind
                                 else session.translator.text(f"label.pane_{item}"),
                                 detail=session.translator.text(
-                                    f"status.tui_help_chooser_option_{item}"
+                                    f"status.tui_help_dataset_option_{item}"
                                 ),
                             )
                             for item in modal.chart_kinds
@@ -316,7 +354,12 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             rows.extend(
                 tree_node(
                     "",
-                    session.translator.text("status.tui_help_dataset_input"),
+                    session.translator.text(
+                        "status.tui_help_dataset_github_input"
+                        if session.dataset_modal is not None
+                        and session.dataset_modal.stage == "github"
+                        else "status.tui_help_dataset_input"
+                    ),
                     (),
                     is_last=True,
                 )
@@ -396,6 +439,7 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             )
     current_metric_node = None
     common_children = [
+        (session.translator.text("status.tui_help_controls"), ()),
         (session.translator.text("status.tui_help_history"), ()),
         (session.translator.text("status.tui_help_help"), ()),
     ]
@@ -409,16 +453,19 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
         (session.translator.text("status.tui_help_structure_height"), ()),
     ]
     if mode == "browse":
-        browse_children = [
-            (session.translator.text("status.tui_help_browse_view"), ()),
-            (session.translator.text("status.tui_help_browse_pane"), ()),
-            (session.translator.text("status.tui_help_browse_dashboard"), ()),
-            (session.translator.text("status.tui_help_browse_presets"), ()),
-        ]
+        browse_children = [(session.translator.text("status.tui_help_browse_view"), ())]
+        if session.body_view == "chart":
+            browse_children.extend(
+                (session.translator.text(key), ())
+                for key in (
+                    "status.tui_help_browse_pane",
+                    "status.tui_help_browse_dashboard",
+                    "status.tui_help_browse_presets",
+                )
+            )
         if session.body_view == "chart":
             browse_children[:0] = [
                 (session.translator.text("status.tui_help_browse_refresh"), ()),
-                (session.translator.text("status.tui_help_controls"), ()),
                 (
                     session.translator.text("status.tui_help_intervals_dashboard"),
                     (
@@ -445,7 +492,15 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             chart = _pane_display_options(focused_pane).chart
             parameter_children.extend(
                 (
-                    (_pane_help_action_text(page_name, action, session.translator), ())
+                    (
+                        settings_action_text(
+                            page_name,
+                            action,
+                            cumulative=isinstance(chart, MonitorConfig)
+                            and chart.presentation.style == "cumulative-bars",
+                        ),
+                        (),
+                    )
                     for page_name, action in _pane_help_settings_actions(
                         chart.kind,
                         session.translator,
@@ -458,16 +513,37 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             )
             if isinstance(chart, MonitorConfig):
                 parameter_children.append(
-                    (session.translator.text("status.tui_help_interval_monitor"), ())
+                    (
+                        session.translator.text(
+                            "status.tui_help_interval_monitor_cumulative"
+                            if chart.presentation.style == "cumulative-bars"
+                            else "status.tui_help_interval_monitor"
+                        ),
+                        (),
+                    )
                 )
-        elif isinstance(focused_pane, TuiCustomPane) and focused_pane.body_view == "chart":
+        elif isinstance(focused_pane, TuiCustomPane):
             parameter_children.extend(
-                (_pane_help_action_text(page_name, action, session.translator), ())
+                (
+                    settings_action_text(
+                        page_name,
+                        action,
+                        cumulative=focused_pane.component.candidate.kind == "monitor"
+                        and focused_pane.component.candidate.presentation.style
+                        == "cumulative-bars",
+                        custom=True,
+                    ),
+                    (),
+                )
                 for page_name in ("quick", "advanced")
                 for action in _custom_pane_adjustment_actions(
                     focused_pane, page_name, session.translator
                 )
             )
+            if focused_pane.component.candidate.kind == "monitor":
+                parameter_children.append(
+                    (session.translator.text("status.tui_help_interval_custom_monitor"), ())
+                )
         elif isinstance(focused_pane, TuiAnimationPane):
             parameter_children.extend(
                 (
@@ -486,6 +562,19 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
                 )
             )
             structure_children.pop(0)
+            common_children[-1] = (session.translator.text("status.tui_help_animation_help"), ())
+        elif isinstance(focused_pane, TuiEmptyPane):
+            structure_children.pop(0)
+        if (
+            isinstance(focused_pane, (TuiChartPane, TuiCustomPane))
+            and focused_pane.body_view == "chart"
+        ):
+            from ccusage_viz.tui.custom_adjustments import _ranking_search_eligible
+
+            if _ranking_search_eligible(focused_pane):
+                parameter_children.append(
+                    (session.translator.text("status.tui_help_ranking_search"), ())
+                )
         current_metric_node = (
             _accepted_custom_metric_help_node(focused_pane, session.translator)
             if isinstance(focused_pane, TuiCustomPane)
@@ -502,6 +591,51 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             (session.translator.text("status.tui_help_common"), tuple(common_children)),
             *text_navigation,
         )
+        if isinstance(focused_pane, TuiChartPane) and focused_pane.body_view != "chart":
+            control_nodes = (
+                (session.translator.text("status.tui_help_common"), tuple(common_children)),
+                *text_navigation,
+            )
+        elif isinstance(focused_pane, TuiCustomPane):
+            from ccusage_viz.custom_monitor_component import CustomMonitorComponent
+
+            error_body = (
+                focused_pane.body_view == "chart"
+                and focused_pane.component.error is not None
+                and (
+                    isinstance(focused_pane.component, CustomMonitorComponent)
+                    or focused_pane.component.model is None
+                )
+            )
+            if focused_pane.body_view != "chart":
+                # Custom settings dispatch precedes text handling; structural
+                # keys and Pane selection are swallowed by the text handler.
+                control_nodes = (*control_nodes[:2], control_nodes[3], *text_navigation)
+            elif error_body:
+                selection_index = 5 if len(session.panes) > 1 else 4
+                structure_children[selection_index] = (
+                    session.translator.text("status.tui_help_structure_select_error"),
+                    (),
+                )
+                control_nodes = (
+                    *control_nodes[:2],
+                    (
+                        session.translator.text("status.tui_help_pane_structure"),
+                        tuple(structure_children),
+                    ),
+                    *control_nodes[3:],
+                    (
+                        session.translator.text("status.tui_help_error_navigation"),
+                        ((session.translator.text("status.tui_help_text_scroll"), ()),)
+                        if text_viewport_overflows(
+                            line_count=focused_pane.error_line_count,
+                            visible_rows=focused_pane.error_visible_rows,
+                        )
+                        else (),
+                    ),
+                )
+        elif isinstance(focused_pane, TuiEmptyPane):
+            control_nodes = control_nodes[2:]
     else:
         control_nodes = (
             (session.translator.text("status.tui_help_mode"), ()),
@@ -514,11 +648,10 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
                     (session.translator.text("status.tui_help_dashboard_summary"), ()),
                     (
                         session.translator.text("status.tui_help_dashboard_layout"),
-                        ((session.translator.text("status.tui_help_layout_chooser"), ()),),
-                    ),
-                    (
-                        session.translator.text("status.tui_help_dashboard_grid"),
-                        ((session.translator.text("status.tui_help_grid_editor"), ()),),
+                        (
+                            (session.translator.text("status.tui_help_layout_chooser"), ()),
+                            (session.translator.text("status.tui_help_layout_draft"), ()),
+                        ),
                     ),
                 ),
             ),
@@ -544,6 +677,15 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
             exit=session.translator.text("status.tui_help_global_exit"),
         ),
     )
+    active_pane = session.panes[session.focused] if session.focused is not None else None
+    if mode == "browse" and session.body_view != "chart":
+        mode_nodes = ((active_icon + session.translator.text("status.tui_help_browse_label"), ()),)
+    elif (
+        mode == "pane"
+        and isinstance(active_pane, (TuiChartPane, TuiCustomPane))
+        and active_pane.body_view != "chart"
+    ):
+        mode_nodes = (mode_nodes[1],)
     sections = (
         ("status.tui_help_section_modes", mode_nodes),
         *(
@@ -627,8 +769,12 @@ def help_lines(session: TuiSession, width: int) -> tuple[str, ...]:
     return tuple(clip_width(line, width) for line in rows)
 
 
+def _help_content_width(size_columns: int) -> int:
+    return max(1, min(size_columns - 4, 100))
+
+
 def help_panel(session: TuiSession, size_columns: int, size_lines: int) -> tuple[str, ...]:
-    content_width = max(1, min(size_columns - 4, 100))
+    content_width = _help_content_width(size_columns)
     lines = help_lines(session, content_width)
     context = RenderContext(
         content_width,
@@ -705,12 +851,15 @@ def process_help_event(session: TuiSession, event: object) -> None:
     from ccusage_viz.tui.painting import paint
 
     assert session.help_overlay is not None
-    if isinstance(event, KeyEvent) and event.value in {"h", "\x08", "\x1b", "\r", "\n"}:
+    if isinstance(event, KeyEvent) and event.value in {"h", "\x08", "\x1b", "\r", "\n"} | (
+        {"?"} if session.help_overlay.context == "editor" else set()
+    ):
         close_help(session)
     elif isinstance(event, KeyEvent) and event.value in {"\x1b[A", "\x1b[B"}:
         delta = -1 if event.value == "\x1b[A" else 1
+        size = get_terminal_size()
         max_offset = max(
-            0, len(help_lines(session, get_terminal_size().columns)) - get_terminal_size().lines + 5
+            0, len(help_lines(session, _help_content_width(size.columns))) - max(1, size.lines - 5)
         )
         session.help_overlay.scroll_offset = min(
             max(0, session.help_overlay.scroll_offset + delta), max_offset
@@ -727,6 +876,48 @@ def _controls(session: TuiSession) -> tuple[str, ...]:
     width = get_terminal_size().columns
     if session.help_overlay is not None:
         return ()
+    # These input owners intercept keys before Dashboard global operations.
+    if session.overlay_editor is not None:
+        return (clip_width(session.translator.text("status.tui_overlay_editor_input"), width),)
+    if session.preset_manager is not None:
+        return ()  # The manager renders its own mode-specific controls.
+    if session.custom_logs is not None:
+        pane = cast(TuiCustomPane, session.panes[session.custom_logs.pane_index])
+        key = "status.custom_logs_controls" if pane.logs else "status.custom_logs_empty_controls"
+        return (clip_width(session.translator.text(key), width),)
+    if session.overlay_history is not None:
+        pane = cast(TuiAnimationPane, session.panes[session.overlay_history.pane_index])
+        key = (
+            "status.overlay_history_dashboard_controls"
+            if pane.overlay.history
+            else "status.overlay_history_dashboard_empty_controls"
+        )
+        return (clip_width(session.translator.text(key), width),)
+    if session.dataset_modal is not None:
+        modal = session.dataset_modal
+        help_key = None
+        if (
+            modal.stage == "pane"
+            or (modal.stage == "source" and modal.statuses)
+            or (modal.stage == "installed" and modal.chart_kinds)
+            or (modal.stage == "browse" and modal.future is None and modal.entries)
+        ):
+            help_key = "status.tui_local_help"
+        elif (modal.stage == "local" and modal.draft.field in {1, 2}) or (
+            modal.stage == "github" and modal.future is None and modal.artifact is None
+        ):
+            help_key = "status.tui_dataset_input_help"
+        return (clip_width(session.translator.text(help_key), width),) if help_key else ()
+    if session.focused is not None:
+        from ccusage_viz.tui.custom_adjustments import _ranking_search_eligible
+
+        pane = session.panes[session.focused]
+        if (
+            isinstance(pane, (TuiChartPane, TuiCustomPane))
+            and _ranking_search_eligible(pane)
+            and pane.ranking_search.editing
+        ):
+            return (clip_width(session.translator.text("status.tui_ranking_search_input"), width),)
     if session.layout_draft is not None:
         draft = session.layout_draft
         spotlight_mark = "›" if draft.selected == "spotlight" else " "
@@ -753,7 +944,11 @@ def _controls(session: TuiSession) -> tuple[str, ...]:
                     width,
                     color=session.dashboard_theme != "no-color",
                 ),
-                global_operations(session, width),
+                clip_width(
+                    session.translator.text("status.tui_animation_advanced_operations"), width
+                )
+                if session.adjustment_page == "advanced"
+                else global_operations(session, width),
             )
         if isinstance(pane, TuiEmptyPane):
             return (

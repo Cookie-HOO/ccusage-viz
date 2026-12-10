@@ -173,8 +173,8 @@ def test_dashboard_defaults_to_a_filled_four_pane_dashboard() -> None:
     assert options.panes[0].animation.style == "digital-clock"
     assert tuple(pane.chart.kind for pane in options.panes[1:]) == (
         "timeline",
-        "stack",
         "ranking",
+        "monitor",
         "monitor",
     )
     assert options.panes[-1].chart.by == "model"
@@ -184,7 +184,7 @@ def test_dashboard_defaults_to_a_filled_four_pane_dashboard() -> None:
     assert options.host.header_style == "panel"
     assert options.host.header_summary == "day"
     assert options.host.header_interval == 60.0
-    assert options.host.style == "framed"
+    assert options.host.style == "split"
     assert all(pane.chart.presentation.density == "compact" for pane in options.panes[1:])
 
 

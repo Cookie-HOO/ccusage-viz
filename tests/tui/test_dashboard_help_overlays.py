@@ -448,19 +448,22 @@ def test_dashboard_help_explains_each_mode_without_repeating_footer(
         )
     branch = "|- " if ascii_mode else "├─ "
     assert branch in help_text
-    assert "Enter adjustment: m Pane / d Dashboard" in help_text
-    assert "Pane adjustment: selected Pane only" in help_text
-    assert "Finish: Enter/Esc" in help_text
-    assert "Dashboard adjustment: Dashboard-wide settings" in help_text
-    assert "Enter: d" in help_text
+    assert ("Enter adjustment: m Pane / d Dashboard" in help_text) is (
+        events_before_help not in {("v",), ("m", "v")}
+    )
+    assert ("Pane adjustment: selected Pane only" in help_text) is (events_before_help != ("v",))
+    assert ("Finish: Enter/Esc" in help_text) is (events_before_help != ("v",))
+    expects_dashboard_mode = events_before_help not in {("v",), ("m", "v")}
+    assert ("Dashboard adjustment: Dashboard-wide settings" in help_text) is expects_dashboard_mode
+    assert ("Enter: d" in help_text) is expects_dashboard_mode
     assert ("Text view" in help_text) is expects_text_navigation
     assert ("y copy: copy the current view" in help_text) is expects_text_navigation
     if expected_page is None:
         assert f"{page_inactive_marker}Quick" not in help_text
         assert f"{page_inactive_marker}Advanced" not in help_text
     elif expects_text_navigation:
-        assert "Pane parameter adjustment" in help_text
-        assert "Structure adjustment" in help_text
+        assert "Pane parameter adjustment" not in help_text
+        assert "Structure adjustment" not in help_text
         assert "v/V view: change this Pane view" in help_text
     else:
         assert f"{page_active_marker}{expected_page}" in help_text

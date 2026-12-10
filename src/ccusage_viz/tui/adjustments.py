@@ -40,7 +40,7 @@ _PANE_QUICK_ACTIONS = {
 _PANE_ADVANCED_ACTIONS = {
     "timeline": (("o", "other"), ("l", "legend"), ("k", "weekdays")),
     "calendar": (),
-    "stack": (("o", "other"), ("c", "cache"), ("l", "legend"), ("k", "weekdays")),
+    "stack": (("o", "other"), ("l", "legend"), ("k", "weekdays")),
     "ranking": (("o", "other"), ("%", "percentage"), ("C", "label_color"), ("l", "legend")),
     "monitor": (("l", "legend"),),
 }
@@ -83,7 +83,6 @@ def _pane_adjustment_bindings(
             and is_monitor_ranking_style(chart.presentation.style)
             and key == "w"
         )
-        and not (isinstance(chart, StackConfig) and chart.by != "composition" and key == "c")
         and not (command == "ranking" and key == "l")
     )
     if (

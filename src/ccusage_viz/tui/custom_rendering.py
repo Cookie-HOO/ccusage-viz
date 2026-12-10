@@ -305,7 +305,7 @@ def _append_custom_monitor_attachment(
     now: float,
     translator: Translator,
 ) -> str:
-    """Append the native Monitor attachment below ranking/list Dataset views."""
+    """Append the native Monitor attachment below ranking-style/list Dataset views."""
 
     if not isinstance(pane.component, CustomMonitorComponent):
         return body

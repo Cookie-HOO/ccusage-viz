@@ -135,7 +135,16 @@ def run_custom_filter_editor(
                 color=color,
                 color_scheme=color_scheme,
             )
-        paint(body, _custom_filter_controls(translator, width, help_visible=help_visible))
+        paint(
+            body,
+            _custom_filter_controls(
+                translator,
+                width,
+                help_visible=help_visible,
+                search_editing=draft.search_editing,
+                query=bool(draft.query),
+            ),
+        )
         event = read_key()
         key = event.value if isinstance(event, (KeyEvent, PasteEvent)) else event
         if help_visible:
@@ -225,15 +234,27 @@ def run_custom_filter_editor(
 
 
 def _custom_filter_controls(
-    translator: Translator, width: int, *, help_visible: bool = False
+    translator: Translator,
+    width: int,
+    *,
+    help_visible: bool = False,
+    search_editing: bool = False,
+    query: bool = False,
 ) -> str:
     """Return one display-width-bounded row of Custom filter controls."""
     if help_visible:
         return clip_width(translator.text("status.custom_filter_help_back"), width)
 
+    if search_editing:
+        return clip_width(translator.text("status.custom_filter_search_controls"), width)
+
     left = translator.text("status.custom_filter_controls_left")
     middle = translator.text("status.custom_filter_controls_middle")
-    right = translator.text("status.custom_filter_controls_right")
+    right = translator.text(
+        "status.custom_filter_query_controls_right"
+        if query
+        else "status.custom_filter_controls_right"
+    )
     full = " · ".join((left, middle, right))
     if display_width(full) <= width:
         return full

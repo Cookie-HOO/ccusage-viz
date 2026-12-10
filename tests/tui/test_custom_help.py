@@ -345,7 +345,7 @@ def test_dashboard_help_overlay_shows_committed_localized_v2_metric_and_omits_v1
     assert pane.component.v2_descriptor is None
     v1_help = _dashboard_help_frames(monkeypatch, pane, language="zh", width=80)
 
-    assert "当前指标" not in v1_help
+    assert not any(strip_ansi(line).strip(" |") == "当前指标" for line in v1_help.splitlines())
     assert "星标" not in v1_help
 
 
