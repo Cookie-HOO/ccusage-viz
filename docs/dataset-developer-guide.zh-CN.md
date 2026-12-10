@@ -12,7 +12,7 @@ Dataset 可以把 `ccusage` 不拥有的数据源接入 ccuv。它可声明一�
 - 当 ccuv 不应聚合时，由数据源拥有的不可加历史值；
 - 数据源拥有的固定窗口 Monitor observation，例如每分钟事件数；
 - 当前值/比较摘要，或明确不提供摘要；
-- period、group、filter、Top/Other、style、theme、Monitor 本地显示范围的兼容首屏建议。
+- period、group、Top/Other、style、theme、Ranking 标签颜色、Monitor 本地显示范围的兼容首屏建议；filter 由每次成功响应的 runtime 提供，不是静态默认值。
 
 它不会成为 ccuv 的 collector，也不会改变内置 Token 计算。ccuv 负责终端渲染、交互、允许时的本地 Top/Other 投影、调度和 Dashboard 布局；Dataset 负责访问数据源、定义源端语义和聚合，并返回 protocol 响应。
 
@@ -28,7 +28,7 @@ Dataset 是**无状态可执行适配器**，不是 Python 插件，也不是常
 
 推荐用 Go 开发需要发布的 Dataset。纯 Go 程序能编译成一个独立可执行文件，用户不必安装 Go、Python 或虚拟环境；而且很容易为 ccuv 支持的平台分别交叉编译。
 
-创建 Go module，将下列程序保存为 `cmd/example-activity/main.go`。它是完整的 V2 stdin/stdout 骨架；固定返回值仅用于先验证协议，之后替换 `handleChart` 和 Monitor 分支中的数据源读取逻辑。
+创建 Go module，将下列程序保存为 `cmd/example-activity/main.go`。它是完整的 V2 stdin/stdout 骨架；固定返回值仅用于先验证协议，之后替换 `handleChart` 和 Monitor 分支中的数据源读取逻辑。这是 fixture，不是生产校验器：实际返回前还需校验 Dataset/Metric ID、chart kind、范围、时区、filter、group 和源端覆盖选择。
 
 ```go
 package main
@@ -175,7 +175,7 @@ Probe 只能返回元数据：不能获取收费业务数据、校验 secret、�
 | `metric_groups` | 可选的有序 Group；具有稳定 ID 和双语标题 | 在选择器中组织关联 Metric，并定义 `m/M` 快速切换边界。 |
 | `metrics` | 彼此独立的度量；每项可通过 `group_id` 引用一个 Group | 让用户选 Metric，并限制可选图表。 |
 | `unit` | 稳定 ID、双语标签、前/后缀、精度 | 格式化图、表格和 summary 数值。 |
-| `aggregation` | `sum` 或 `value` | 决定 ccuv 是否能做本地历史投影、Top/Other。 |
+| `aggregation` | `sum` 或 `value` | 决定日期系列是否可本地聚合；V2 Ranking 标量条目在两种模式下都可本地排序及投影 Top/Other。 |
 | `sum_format` | `sum` Metric 可选 `number`（默认）、`duration-minute` 或 `duration-second` | 格式化 Other 等 ccuv 生成的 fallback 数值；Dataset 自带显示文本仍优先。 |
 | `capabilities` | 维度与支持图类型 | 生成静态控制，并限制 ccuv 发出的请求。若历史 Ranking 的源端原始行数有固定上限，也可声明 `max_items`。 |
 | `runtime.filters` | 当前查询上下文的 filter 维度、option，以及 `multi_select` / `single_select` 模式 | 仅随每次成功 chart/Monitor 响应返回；为该 accepted snapshot 启用 `f` filter 编辑器。 |
@@ -185,7 +185,7 @@ Probe 只能返回元数据：不能获取收费业务数据、校验 secret、�
 
 所有人类文本必须同时有 `en` 和 `zh-CN`。所有度量值都必须是十进制**字符串**，如 `"42"`、`"1.25"`，不能是 JSON number、科学记数、NaN 或无穷。
 
-只应为构成一个连贯用户切换集合的 Metric 声明同一个 Group，例如 GitHub 项目的累计 Star 与距上次更新天数。即使单位、aggregation、Ranking 排序、display、description、summary 或 capability 不同，它们仍应是独立 Metric；Group 不会让这些属性共享。在顶层 `metric_groups` 声明一次 Group，再为每个成员提供相同的 `group_id`。这两个字段都是可选的：完全省略 Group 保持旧版平铺选择器；没有 `group_id` 的 Metric 仍为平铺条目且不参与 `m/M`。Group 标题会展示给用户，必须提供双语；空 Group 合法但 ccuv 不显示。
+只应为构成一个连贯用户切换集合的 Metric 声明同一个 Group，例如 GitHub 项目的累计 Star 与距上次更新天数。即使单位、aggregation、Ranking 排序、display、description、summary 或 capability 不同，它们仍应是独立 Metric；Group 不会让这些属性共享。在顶层 `metric_groups` 声明一次 Group，再为每个成员提供相同的 `group_id`。`m/M` 切换会保留兼容字段、按目标 capability 规范化分区/分组，并可针对报告的不支持查询字段用目标 defaults/capability 做有界重试（按字段类别限制）。仅成功响应后提交目标；等待期间仍选中已接受 Metric 并保留事实，最终失败回滚。不能假设不兼容字段一律拒绝切换，也不能假设所有启动默认值都会覆盖当前查询。这两个字段都是可选的：完全省略 Group 保持旧版平铺选择器；没有 `group_id` 的 Metric 仍为平铺条目且不参与 `m/M`。Group 标题会展示给用户，必须提供双语；空 Group 合法但 ccuv 不显示。
 
 按用户语义而不是传输便利性选择 Filter mode。对于互斥模式和可理解的范围，应优先使用 `single_select`，例如“7 天以内”“30 天以内”“不限”：同时组合多个范围既有歧义又不便展示。只有用户确实需要组合独立离散值时才用 `multi_select`，例如语言、分类、标签、作者或书架标签。只有确实想使用兼容的 `multi_select` 默认值时才省略 `mode`。ccuv 中 `single_select` 可以为空；若必须选择，Dataset 应在查询时校验并返回可操作的本地化错误，不要猜测一个值。
 
@@ -199,7 +199,7 @@ Probe 只能返回元数据：不能获取收费业务数据、校验 secret、�
 
 请求显式给出 `chart_kind`、时区、范围、可选 `period`，以及 `query.filters/group_by/top`；非 Ranking 还会有 `query.granularity`。日期范围权威且包含两端；`period` 仅是滚动范围上下文。`query.top` 可选，它统一表示用户希望显示的 Top N 与请求的原始排行覆盖量；若为诚实计算 `Other` 需要更多原始项目，Dataset 可以返回更多。`null` 表示不限制 Top。只接受自己 capability 声明过的选择。
 
-成功响应包含完整 `descriptor`、`runtime:{"filters":[...]}` 和 `data.series`。Timeline、Stack、Calendar 的每个 point 仍使用 `YYYY-MM-DD` 日期和十进制字符串 `value`。Ranking 则为每个条目返回且只返回一个十进制字符串标量 `value`，绝不能返回 `points`、日期或时间戳，也不能混合两种数值来源。Dataset 负责计算完整请求范围的权威排行值，ccuv 不再汇总排行时序 point。Ranking series 还可使用与 `label` 相同的双语结构提供可选 `description` 与 `display`；ccuv 在 `full` 和 `detailed` 密度下将前者展示为最多两行、弱化颜色并带缩进的说明。description 支持 `[label](https://URL)`、`**粗体文字**` 与 `*斜体文字*`；链接显示为可点击的 `label`，其文字内也可使用星号格式。下划线格式、其他 Markdown 和不安全终端内容均按纯文本处理。`display` 是显示在数值列、由 Dataset 决定的总量文本，不会被重新格式化。省略时 ccuv 使用 Metric 的可选 `sum_format`：默认 `number` 使用十进制 K/M/B 缩写并保留声明单位，小于 1K 保留声明精度，缩写后至少使用两位小数精度并去掉尾随零；可加时长声明 `duration-minute` 或 `duration-second`，ccuv 会自动选择本地化的小时/分钟/秒，最多显示两个相邻单位。合成 Other 使用相同 fallback。ccuv 仍根据十进制标量 value 计算排序、占比和比较。每个具体 Ranking 项还可提供一个可选 `link`，它必须是绝对 `https://` URL；ccuv 会在项目名后的操作区显示可点击的 `↗`（`项目 | ⊞ ↗`），并在复制该项目时附带 URL。对于非固定范围的 `full` / `detailed` Ranking，ccuv 会额外发起一次紧邻且等长的上一范围普通 chart 请求。平铺结果保持 item ID 稳定；分区结果按 `(group.id, series.id)` 匹配。上一周期缺失即为新增，不补零。ccuv 根据匹配的标量 value 自行计算绝对增长与排名变化；不要返回 delta 或前值字段。Timeline、Stack、Calendar 不得返回 `description`、`display` 或 `link`。有效范围没有事实时返回空 series，不要把未知事实伪造成零。
+成功响应包含完整 `descriptor`、`runtime:{"filters":[...]}` 和 `data.series`。Timeline、Stack、Calendar 的每个 point 仍使用 `YYYY-MM-DD` 日期和十进制字符串 `value`。Ranking 则为每个条目返回且只返回一个十进制字符串标量 `value`，绝不能返回 `points`、日期或时间戳，也不能混合两种数值来源。Dataset 负责计算完整请求范围的权威排行值，ccuv 不再汇总排行时序 point。Ranking series 还可使用与 `label` 相同的双语结构提供可选 `description` 与 `display`；ccuv 在 `full` 和 `detailed` 密度下将前者展示为最多两行、弱化颜色并带缩进的说明。description 支持 `[label](https://URL)`、`**粗体文字**` 与 `*斜体文字*`；链接显示为可点击的 `label`，其文字内也可使用星号格式。下划线格式、其他 Markdown 和不安全终端内容均按纯文本处理。`display` 是显示在数值列、由 Dataset 决定的总量文本，不会被重新格式化。省略时 ccuv 使用 Metric 的可选 `sum_format`：默认 `number` 使用十进制 K/M/B 缩写并保留声明单位，小于 1K 保留声明精度，缩写后至少使用两位小数精度并去掉尾随零；可加时长声明 `duration-minute` 或 `duration-second`，ccuv 会自动选择本地化的小时/分钟/秒，最多显示两个相邻单位。合成 Other 使用相同 fallback。ccuv 仍根据十进制标量 value 计算排序、占比和比较。每个具体 Ranking 项还可提供一个可选 `link`，它必须是绝对 `https://` URL；ccuv 会在项目名后的操作区显示可点击的 `↗`（`项目 | ⊞ ↗`），并在复制该项目时附带 URL。对于非固定范围的 `full` / `detailed` Ranking，除非 period 为 `all` 或 capability 的 `comparison` 为 `none`，ccuv 会额外发起一次紧邻且等长的上一范围普通 chart 请求。平铺结果保持 item ID 稳定；分区结果按 `(group.id, series.id)` 匹配。上一周期缺失即为新增，不补零。ccuv 根据匹配的标量 value 自行计算绝对增长与排名变化；不要返回 delta 或前值字段。Timeline、Stack、Calendar 不得返回 `description`、`display` 或 `link`。有效范围没有事实时返回空 series，不要把未知事实伪造成零。
 
 只有 V2 Ranking 可以使用声明过的正整数 `Ns`、`Nm`、`Nh` 周期，例如 `15s`、`10m`、`6h` 或 `48h`。每一种此类周期都改用互斥的 aware 时间戳；`{"start_at":"...","end_at":"...","period":"15s"}` 精确表示左闭右开 `[start_at, end_at)`。不得自行重新计算“当前时间”。刷新会获得新的 aware 锚点；前期比较必须使用同一锚点之前紧邻的等长范围，不能有间隙或重叠。时间戳型 Ranking 没有日期 summary；日期型 `d`、`w`、`mo`、`q`、`y` 请求原有的含首尾范围和 summary 保持不变。
 
@@ -237,6 +237,8 @@ ccuv 0.4.1 新增的语义分段是 `ccuv.custom/v2` 的可选扩展：不要修
 ### 错误与警告
 
 不支持但格式正确的请求返回结构化 protocol error，而不是崩溃。可用 code：`unsupported_dataset`、`unsupported_chart_kind`、`unsupported_query`、`invalid_request`、`invalid_filter`、`range_not_available`、`source_unavailable`、`internal_error`。每个 error 有双语 message；不支持某项时加 `"unsupported":{"field":"query.group_by","value":"project"}`。成功响应可携带不阻塞的 `warnings`，每项也有稳定 code 与双语 message。
+
+错误事实保留按请求身份判断，而不是只看拒绝字段：普通替换请求失败会隐藏来自不同选择的事实，只显示候选标题/范围和错误；同一查询刷新失败可保留已接受事实。等待中的替换请求显示本地化“查询中”标记，不显示旧事实。关联 Metric 切换是独立事务，可根据目标 defaults/capability 规范化已报告的不支持字段并重试，最终失败时回滚到已接受 Metric 和事实。前期比较请求失败时，当前 Ranking 仍显示，只是不带比较标记。
 
 ## 实际开发与测试顺序
 

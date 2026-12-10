@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/ccusage-viz.svg)](https://pypi.org/project/ccusage-viz/) [![Python](https://img.shields.io/pypi/pyversions/ccusage-viz.svg)](https://pypi.org/project/ccusage-viz/) [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE) [![CI](https://github.com/Cookie-HOO/ccusage-viz/actions/workflows/ci.yml/badge.svg)](https://github.com/Cookie-HOO/ccusage-viz/actions/workflows/ci.yml)
 
-> **Alpha · 0.3.5** — 在 1.0 前接口仍可能变化。当前方向请见[路线图](docs/roadmap.zh-CN.md)。
+> **Alpha · 0.4.3** — 在 1.0 前接口仍可能变化。当前方向请见[路线图](docs/roadmap.zh-CN.md)。
 
 `ccusage-viz` 是面向 [`ccusage`](https://github.com/ryoppippi/ccusage) Token
 数据的独立、非官方终端可视化工具。它把 `ccusage` 命令输出转换为交互式终端图表，
@@ -65,6 +65,10 @@ ccusage-viz 可视化内置的 **Token 消耗** 与由其直接推导的指标�
 额度、配额或其他非 Token 的账户分析。注册的
 [Dataset](docs/dataset-user-guide.zh-CN.md) 可以独立加入由外部数据源拥有语义的指标，例如阅读、CI、构建、金额、字节或本地服务活动，且不会改变 ccusage 的 Token 采集。
 
+历史日期范围默认使用本地 IANA 时区，可通过 `--timezone AREA/LOCATION` 指定；
+复制命令会保留解析后的时区，custom Dataset 请求也会显式携带它。
+原生 Dashboard Header 的时区对齐仍有限制，参阅[已知问题](docs/known-issues.zh-CN.md)。
+
 > 本项目与 `ccusage` 项目及其维护者没有隶属关系，也未获得其背书。
 
 ## 交互帮助
@@ -77,8 +81,9 @@ Dashboard 提供与当前界面对应的帮助：按 `h` 查看当前可用控�
 
 > [!TIP]
 > 若要在不创建默认 ccusage Pane 或请求的情况下启动，请使用 `ccuv dashboard --empty`。
-> 它会创建四个临时 `empty` Pane；`--columns` 和 `--spotlight` 只控制它们的拓扑。
-> 可以交互替换临时 Pane，也可以显式提供 `--pane` 片段。
+> 它会保留显式 `--pane` 片段，并用临时 `empty` Pane 补齐至至少四个 Pane；
+> `--columns` 和 `--spotlight` 只控制拓扑。可以交互替换临时 Pane。
+> 具名预设的 `--empty` 则会替换每个 Pane，包括时钟。
 
 ```bash
 ccuv dashboard
@@ -89,11 +94,13 @@ ccuv dashboard
 | 预设 | 命令 | 默认排列 | 预览 |
 | --- | --- | --- | --- |
 | `single` | `ccuv dashboard single` | 单个实时模拟时钟，无文字叠层和 Dashboard 边框。 | - |
-| 【推荐-宽终端】 `wide-clock` **（未指定预设时的默认值）** | `ccuv dashboard wide-clock` | 数字时钟占一行全宽聚焦区，其余数据 Pane 按两列排列。 | <img src="docs/assets/readme/dashboard-wide-clock.png" alt="预览" width="180"> |
-| 【推荐-侧边栏】 `narrow-clock` | `ccuv dashboard narrow-clock` | 数字时钟与数据 Pane 按单列排列。 | <img src="docs/assets/readme/dashboard-narrow-clock.png" alt="预览" width="180"> |
+| 【推荐-宽终端】 `wide-clock` **（未指定预设时的默认值）** | `ccuv dashboard wide-clock` | 带时间状态叠层的数字时钟，下面依次是 14 天 Timeline、项目 Ranking、Monitor 累计柱和 Monitor 排名，按两列排列。 | <img src="docs/assets/readme/dashboard-wide-clock.png" alt="预览" width="180"> |
+| 【推荐-侧边栏】 `narrow-clock` | `ccuv dashboard narrow-clock` | 相同时钟和四个图表 Pane 按单列排列，行权重为 `1:9:5:5:5`。 | <img src="docs/assets/readme/dashboard-narrow-clock.png" alt="预览" width="180"> |
 | `wide` | `ccuv dashboard wide` | 均衡的双列纯数据总览。 | <img src="docs/assets/readme/dashboard-wide.png" alt="预览" width="180"> |
 | `narrow` | `ccuv dashboard narrow` | 推荐用于窄终端中的紧凑总览。纵向聚焦。 | <img src="docs/assets/readme/dashboard-narrow.png" alt="预览" width="180"> |
-| `all` | `ccuv dashboard all` | 推荐用于同时比较多种 Pane。宽广画廊。 | <img src="docs/assets/readme/dashboard-all.png" alt="预览" width="180"> |
+| `all` | `ccuv dashboard all` | 完整样式画廊，包含整套 `narrow-clock` 组合及其他图表示例；可删除、替换或重排 Pane 来生成自己的 Dashboard。 | <img src="docs/assets/readme/dashboard-all.png" alt="预览" width="180"> |
+
+> 时钟/画廊截图尚待按新默认值重新生成；以上命令与排列说明为当前准确配置。
 
 ### 灵活的 Dashboard 拓扑
 
@@ -113,11 +120,11 @@ ccuv dashboard wide --columns 3 --spotlight 1
 
 在 Dashboard 浏览模式中，按 `Ctrl-S` 可将当前 Dashboard 以名字保存，按 `P` 打开全屏预设管理器。管理器同时列出内置预设和你的预设；用方向键或 `j`/`k` 选择，按 `Enter` 加载，按 `s` 保存，按 `x` 删除选中的用户预设。内置预设可加载但不能删除。用与内置预设相同的名字保存用户预设会有意覆盖它；删除该用户预设即可重新显示内置预设。覆盖已有用户预设时，会要求选择覆盖或放弃。
 
-预设名必须匹配 `^[a-z][a-z0-9-]*$`。保存后的预设可以在新终端中通过 `ccuv dashboard <name>` 启动。具名启动不接受配置覆盖；只能同时使用 `--demo`、`--lang`、`--empty` 和 `--ccusage-bin`。例如：
+预设名必须匹配 `^[a-z][a-z0-9-]*$`。保存后的预设可以在新终端中通过 `ccuv dashboard <name>` 启动。具名启动不接受大多数配置覆盖；只允许同时使用 `--demo`、`--lang`、`--empty`、`--ccusage-bin`、`--timezone`、`--columns`、`--spotlight` 及重复的 `--column-weight` / `--row-weight`，不允许 `--pane`。例如：
 
 ```bash
 ccuv dashboard weekly-review
-ccuv dashboard weekly-review --demo --lang zh-CN
+ccuv dashboard weekly-review --demo --lang zh
 ccuv dashboard weekly-review --empty
 ccuv dashboard weekly-review --ccusage-bin /opt/bin/ccusage
 ```
@@ -142,16 +149,16 @@ ccuv dashboard weekly-review --ccusage-bin /opt/bin/ccusage
 | 分组构成 `stack` | 分组构成 — 缓存拆分 | `ccuv chart stack --cache split` | 比较缓存读取与缓存创建随时间的变化。 | <img src="docs/assets/readme/standalone-stack-cache-split.png" alt="预览" width="180"> |
 | 累计排名 `ranking` | 累计排名 | `ccuv chart ranking --by project` | 找出指定范围内 Token 使用量最高的项目、模型或 Agent。 | <img src="docs/assets/readme/standalone-ranking.png" alt="预览" width="180"> |
 | 终端动画 `animate` | 动画画廊 | `ccuv animate --gallery` | 无需 Provider 的纯呈现动画；可选指定初始样式，例如 `ccuv animate digital-clock --gallery`。`m` 打开本地样式和主题控制。 | <img src="docs/assets/readme/standalone-animation-gallery.gif" alt="预览" width="180"> |
-| 监测 `monitor` | 趋势 | `ccuv chart monitor` | 通过重复累计快照观察进程内吞吐量，而非重建历史小时活动。采样基线建立后才开始观测；时间线样式会在可见时标记本次启动时刻。 | <img src="docs/assets/readme/standalone-monitor-throughput.png" alt="预览" width="180"> |
+| 监测 `monitor` | 排名 | `ccuv chart monitor` | 默认展示观测窗口排名，并启用 Mole Cat 附件动画；需要滚动窗口趋势时使用 `--style line`。 | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="预览" width="180"> |
 | 监测 `monitor` | 累计柱 | `ccuv chart monitor --style cumulative-bars` | 查看本地自然日内保留的 Token 增量。按 `w` 切换今天/昨天，按 `g` 切换每小时/半小时桶；未观测时段与已观测零值保持区分。 | <img src="docs/assets/readme/standalone-monitor-cumulative-bars.png" alt="预览" width="180"> |
-| 监测 `monitor` | 排名 | `ccuv chart monitor --style ranking --by project` | 在观测窗口内按所选维度排名。 | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="预览" width="180"> |
+| 监测 `monitor` | 项目排名 | `ccuv chart monitor --by project` | 在观测窗口内对项目排名。 | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="预览" width="180"> |
 | 监测 `monitor` | 列表 | `ccuv chart monitor --style list` | 在观测结果旁展示进程和条目详情。 | <img src="docs/assets/readme/standalone-monitor-list.png" alt="预览" width="180"> |
-| 监测 `monitor` | 动画附件 | 在 `monitor` 的 `ranking` 或 `list` 样式中：依次按 `m`、`a`、`s` | ranking/list 数据下方默认启用 Mole Cat 动画。`s`/`S` 循环适用效果和 ccuv 本地的 `无`；`t`/`T` 仅调整附件主题。它会等待可比较的已接受 interval，且绝不会触发额外用量查询。 | <img src="docs/assets/readme/standalone-monitor-animation.gif" alt="预览" width="180"> |
+| 监测 `monitor` | 动画附件 | `ranking`、`ranking-dot` 或 `list` 默认启用；依次按 `m`、`a`、`s` 可调整 | ranking/list 数据下方默认展示 Mole Cat 动画。`s`/`S` 循环适用效果和 ccuv 本地的 `无`；`t`/`T` 仅调整附件主题。它会等待可比较的已接受 interval，且绝不会触发额外用量查询。 | <img src="docs/assets/readme/standalone-monitor-animation.gif" alt="预览" width="180"> |
 
 > [!TIP]
-> 项目 Ranking 默认使用保守的 **Name** 聚合：无歧义的 Claude–Codex 配对会成为一个图表项目。按 `v`
+> 项目 Ranking 默认使用保守的 **Name** 聚合：无歧义的 Claude–Codex 配对会成为一个图表项目。先按 `m` 进入 Pane 调整，再按 `v`
 > 打开数据视图，可看到聚合前的安全来源行；相同且非空的 `merge_group` 表示这些行会相加为同一个图表项目。
-> 使用 `--project-aggregation exact` 可关闭跨 Agent 聚合。
+> 项目视图使用保守的跨 Agent Name 聚合；没有 `--project-aggregation` CLI 参数。
 
 > [!TIP]
 > 想将多个聚焦图表一同查看？可以从聚焦图表会话添加 Pane，或直接组合自定义 Dashboard，并自行选择列数和聚焦数量。参阅[使用指南](docs/usage.zh-CN.md)。

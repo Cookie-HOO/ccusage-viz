@@ -54,7 +54,7 @@ V2 descriptor 可以在顶层声明有序的 `metric_groups` 数组。每个 Gro
 
 Group ID 必须唯一，每个 `group_id` 必须引用已声明 Group。允许空 Group。完全省略 `metric_groups` 的 Dataset 与此前 V2 完全兼容：Metric 选择器保持平铺，且没有关联 Metric 快速切换关系。声明 Group 后，宿主按 Group 声明顺序渲染非空 Group，并按 Metric 声明顺序渲染其成员；未提供 `group_id` 的 Metric 保持为所有 Group 后的普通平铺条目。
 
-Group 定义连贯的快速切换边界，不表示共享 Metric 语义。每个 Metric 仍独立拥有单位、aggregation、capability、defaults、summary、数据、display 和源端校验。宿主可以用 `m/M` 在支持当前图表类型的同 Group Metric 间循环；它只发送带目标 `metric_id` 的普通请求，不新增请求字段。
+Group 定义连贯的快速切换边界，不表示共享 Metric 语义。每个 Metric 仍独立拥有单位、aggregation、capability、defaults、summary、数据、display 和源端校验。宿主可以用 `m/M` 在支持当前图表类型的同 Group Metric 间循环；它只发送带目标 `metric_id` 的普通请求，不新增请求字段。切换会保留兼容的查询字段，而不是应用所有目标启动默认值；ccuv 按目标 capability 规范化分区/分组。目标报告不支持的周期、分组、分区、非 Ranking 粒度、filter 或 Top 时，可用目标 defaults/capability 做有界重试。仅成功响应后才提交目标；此前仍选中已接受 Metric 并保留其事实，最终失败会回滚并显示错误。这种事务式 Metric 切换与普通查询替换不同。
 
 V2 指标可声明 `summary: "comparisons" | "total" | "none"`。`comparisons` 是默认值，允许普通的当前值、环比和同比摘要；`total` 只允许显示一个总数；`none` 不发起 Dataset 摘要请求。每种历史图 capability 都可声明支持的有序 `periods`；声明后 ccuv 会将 `p/P` 限制为该列表。V2 Ranking 可声明正整数 `Ns`、`Nm`、`Nh` 周期，分别表示秒、分钟、小时。Dataset 拥有字符串的原始写法和声明顺序：ccuv 不排序也不规范化，因此 `90s` 始终保持 `90s`。省略 `periods` 时沿用 ccuv 既有 fallback，不会新增内置亚日档位。现有 `d`、`w`、`mo`、`q`、`y`、`all` 语义不变；特别是 `1d` 仍是日历日期周期，不是最近 24 小时。`all` 仅用于 Ranking：ccuv 发送 `period: "all"`，并使用 `1971-01-01` 到今天的锚定范围。权威语义是 marker，不是锚定日期；Dataset 必须按照自身全量数据口径处理。若不支持某个周期，继续使用现有 `unsupported_query`，字段为 `range.period`。
 
@@ -231,7 +231,7 @@ V2 Metric 可以为 Ranking 增加可选外层分区。Metric 可以声明独立
 
 对于 Custom Monitor，`window` 是 ccuv 本地显示范围（`5m` 到 `24h`），不是数据源业务窗口。固定请求窗口始终是 `capabilities.charts.monitor.window_seconds`。
 
-V2 指标可以声明 `monitor`。它声明固定业务口径 `window_seconds`，也可声明 `refresh_interval_seconds`。ccuv 的 Monitor 显示历史仅决定本地可见观测，不会修改指标业务窗口。Dashboard 现有全局采样周期仍是实际周期；若与声明周期不同，会显示警告。Custom Monitor 支持 bars、ranking 和 list，不提供 `cumulative-bars`，因为固定滚动观测不是互不重叠的累计增量。
+V2 指标可以声明 `monitor`。它声明固定业务口径 `window_seconds`，也可声明 `refresh_interval_seconds`。ccuv 的 Monitor 显示历史仅决定本地可见观测，不会修改指标业务窗口。Dashboard 现有全局采样周期仍是实际周期；若与声明周期不同，会显示警告。Custom Monitor 支持 `ranking`、`ranking-dot`、`list` 和 `line`；sum 指标还支持 `cumulative-bars`，value 指标不提供累计视图。
 
 Custom Monitor 请求包含带时区的 `range.end_at`。Dataset 按声明的固定窗口计算该截止点的总值和分组；无法回答时返回 `range_not_available`，ccuv 显示错误，绝不替换成零。
 
@@ -278,7 +278,7 @@ ccuv chart timeline --dataset example --command "sh -lc 'collector | adapter'"
 
 Ranking 的 `--label-color` 接受六种模式：`change`（默认，任意非零数值变化均提亮）、`increase`（仅增长时使用主题增长趋势色）、`decrease`（仅下降时使用主题下降趋势色）、`direction`（使用这两种趋势色）、`band`（Dataset 分类）、`none`（普通标签）。已接受的刷新差值（包括零）优先于周期比较；仅在没有刷新差值时回退到比较。首次已接受主响应没有刷新图标；连续两次已接受主响应的数值相同时显示中性 `-`，不触发变化标签高亮。刷新方向基于原始十进制值，即使 `display` 不变或 `comparison: "none"` 禁用了前期请求也能计算。模式只改变标签，不改变箭头、排序、数值或搜索高亮。Advanced 页 `C` 只在已接受响应包含分段时提供 `band`；显式指定或保存的 `band` 设置在分段缺失时仍保留，显示普通标签且无图例。
 
-聚焦 Dataset 图表会持续向配置命令发出所选 Dataset 协议的 chart 或 monitor 请求，不会执行 `ccusage` 的历史采集或 watch 处理。影响数据的替换请求会立即显示候选图表的标题和加载状态，不显示旧事实或“查询中”标记；同一查询的刷新失败可以保留已接受图表并显示错误，但替换查询失败绝不会显示另一选择的数值事实，只保留候选标题、范围和错误。
+聚焦 Dataset 图表会持续向配置命令发出所选 Dataset 协议的 chart 或 monitor 请求，不会执行 `ccusage` 的历史采集或 watch 处理。影响数据的替换请求会立即显示候选图表的标题和加载状态，显示本地化“查询中”标记，但不显示旧事实；同一查询的刷新失败可以保留已接受图表并显示错误，但替换查询失败绝不会显示另一选择的数值事实，只保留候选标题、范围和错误。
 
 ## 在 Dashboard 中使用自定义 Pane
 
@@ -289,14 +289,16 @@ ccuv dashboard --empty --columns 2 --spotlight 0 \
   --pane 'empty' \
   --pane 'chart timeline --dataset weread' \
   --pane 'empty' \
-  --pane 'animate --style rain'
+  --pane 'animate rain'
 ```
 
 Dashboard 预设以内置 token 消耗统计模板为基础，Dashboard 预设管理器也可以保存完整的用户配置。在浏览模式中按 `Ctrl-S` 保存，按 `P` 管理已保存的预设。预设会保留已安装 Dataset 引用、本地命令 Dataset Pane 的 argv 和命令驱动的 Overlay。它们是可信的用户本地自动化配置：加载预设会执行其中包含的命令，因此只能加载你信任的预设。预设绝不包含环境变量、凭据、结果或运行时/UI 状态。
 
-用户预设名必须匹配 `^[a-z][a-z0-9-]*$`。用户预设可以覆盖同名内置预设：按用户优先的规则加载用户记录；删除用户覆盖后会重新显示同名内置预设。管理器在覆盖已有用户预设或删除用户预设前都会要求确认。可用 `ccuv dashboard <name>` 启动具名预设；这一封闭形式只接受 `--demo`、`--lang`、`--empty` 和 `--ccusage-bin` 作为附加选项。缺少已安装 Dataset 不会使预设变为不可用；只有预设存储不可读、格式错误或版本不支持时才显示为不可用，并阻止写入。
+用户预设名必须匹配 `^[a-z][a-z0-9-]*$`。用户预设可以覆盖同名内置预设：按用户优先的规则加载用户记录；删除用户覆盖后会重新显示同名内置预设。管理器在覆盖已有用户预设或删除用户预设前都会要求确认。可用 `ccuv dashboard <name>` 启动具名预设；这一封闭形式只接受 `--demo`、`--lang`、`--empty`、`--ccusage-bin`、`--timezone`、`--columns`、`--spotlight`、`--column-weight` 和 `--row-weight` 作为附加选项；拓扑和权重会按最终 Pane 布局校验，其他配置覆盖仍不支持。缺少已安装 Dataset 不会使预设变为不可用；只有预设存储不可读、格式错误或版本不支持时才显示为不可用，并阻止写入。
 
-`dashboard --empty` 会关闭默认 ccusage Pane 及其默认数据依赖。它使用普通默认 Dashboard 布局并填入 `empty` Pane；`--grid` 或显式 layout 决定初始空 Pane 的数量和位置。它不会添加时钟。已有 `wide-clock` 和 `narrow-clock` 预设仍保留时钟 Pane。对于具名预设，`ccuv dashboard <name> --empty` 则会保留该预设的拓扑、权重、显示与节奏设置、时区、demo 和安全进程配置，只在本次启动时把所有 Pane 替换为空白 Pane；保存的记录不会变化。启用 demo 的预设加载后仍会启用 demo。
+无名称的 `dashboard --empty` 会关闭默认 ccusage Pane 及其默认数据依赖，保留显式 `--pane` 片段，再补入 Empty Pane 直到至少四个；显式 Pane 超过四个时不会截断。位置使用 `--columns` 和 `--spotlight`（默认分别为 2、0），可用 `--column-weight` / `--row-weight` 设置权重；不会添加时钟。
+
+对于具名预设，`ccuv dashboard <name> --empty` 会在内存中把**每个** Pane（包括时钟/动画）都替换为空白 Pane，保留该预设的 Pane 数、拓扑、权重、显示与节奏设置、时区、demo 和安全进程配置，并允许上述启动覆盖；保存的记录不会变化。启用 demo 的预设加载后仍会启用 demo。
 
 选中自定义 Dashboard Pane 后，`v` 和 `V` 可在图表、紧凑命令、完整命令、数据表和 JSON 视图间向前/向后循环。数据视图序列化 ccuv 当前本地投影的图表数据，遵守当前范围、筛选、分组、适用于非 Ranking 的粒度、Top/Other 选择和单位精度。JSON 会同时保留规范 series ID、Decimal 字符串值和本地化显示名称，不会暴露不透明的原始进程响应。
 
@@ -357,7 +359,7 @@ Chart 请求使用包含首尾日期的日历日期，并且必须提供 IANA `t
 }
 ```
 
-`range.start_date` 和 `range.end_date` 是已解析、包含首尾且具有最高优先级的图表覆盖范围。`range.period` 是滚动档位的规范写法；`1w`、`1mo`、`1y` 分别传达本周至今、本月至今和本年至今的语义，固定 `--since`/`--until` 范围则为 `null`。数据集可以用它处理数据源特有语义，但不能替换携带的绝对日期。`query` 提供由数据源处理的业务筛选、分组和聚合。ccuv 不会发送样式、主题、密度、图例、排序、Top N、Other、Pane 几何或布局。
+`range.start_date` 和 `range.end_date` 是已解析、包含首尾且具有最高优先级的图表覆盖范围。`range.period` 是滚动档位的规范写法；`1w`、`1mo`、`1y` 分别传达本周至今、本月至今和本年至今的语义，固定 `--since`/`--until` 范围则为 `null`。数据集可以用它处理数据源特有语义，但不能替换携带的绝对日期。`query` 提供由数据源处理的业务筛选、分组和聚合。V1 不发送 Top N；两个版本都不发送样式、主题、密度、图例、排序、Other、Pane 几何或布局。V2 历史请求可携带上文所述、表达数据源覆盖量的 `query.top`。
 
 V2 历史 chart 请求还必须携带显式顶层 `chart_kind`。Timeline、Stack、Calendar 继续使用上述含首尾日期范围和日期 points；V2 Ranking 的日期型 `d`、`w`、`mo`、`q`、`y` 周期也使用该日期范围，但响应只返回标量 value，绝不返回 points。只有 V2 Ranking 可以使用声明过的正整数 `Ns`、`Nm`、`Nh` 周期；包括 `24h`、`48h` 在内的每一种此类写法都改用 aware 时间戳，并采用精确的左闭右开语义：
 
@@ -466,7 +468,7 @@ Dashboard 每个数据集 ID 显示一项汇总：按 Pane 可见顺序扫描，
 
 每次成功响应都返回完整、稳定的 capability manifest。它描述支持的查询面，而不是快捷键映射。v1 只提供枚举的多选筛选；不支持文本/范围/正则筛选、分页、搜索或层级筛选。不支持的分组、筛选、粒度或组合必须被拒绝，不能静默削弱或改写请求。
 
-每个非 Ranking 图表声明允许的粒度；各图表还声明分组维度和筛选。V2 Ranking 即使携带遗留粒度元数据，ccuv 也会忽略。Timeline、Stack 接收总计或分组日期系列；Calendar 必须是未分组的每日总计。V1 Ranking 保持日期系列；V2 Ranking 则为每个平铺或分区内部条目返回一个权威标量 `value`，绝不返回 `points`。数据源特有的能力组合规则由 Dataset 自己负责——例如已声明的分组仅在特定 `range.period` 下可用时，Dataset 应返回关联到原请求的 `unsupported_query`。ccuv 原样发送用户选中的查询：不维护 Dataset 专属兼容矩阵、不替换为总计，也不改选其他时间档位。协议与投影会校验周期语法、分组、适用于非 Ranking 的粒度、筛选 ID 和已选筛选项 ID。Dashboard 只有在成功响应声明相应 capability 后才显示 `g`、`b`、`f`。V1 的本地 Top N/Other 调整只影响展示。V2 Ranking 改变 Top 时可能重新查询，因为 `query.top` 同时表达请求的数据源覆盖量；Other 仍只由实际返回的条目推导。
+每个非 Ranking 图表声明允许的粒度；各图表还声明分组维度。V1 在 capability 中声明筛选；V2 仅在响应拥有的 `runtime.filters` 中返回筛选。V2 Ranking 即使携带遗留粒度元数据，ccuv 也会忽略。Timeline、Stack 接收总计或分组日期系列；Calendar 必须是未分组的每日总计。V1 Ranking 保持日期系列；V2 Ranking 则为每个平铺或分区内部条目返回一个权威标量 `value`，绝不返回 `points`。数据源特有的能力组合规则由 Dataset 自己负责——例如已声明的分组仅在特定 `range.period` 下可用时，Dataset 应返回关联到原请求的 `unsupported_query`。ccuv 原样发送用户选中的查询：不维护 Dataset 专属兼容矩阵、不替换为总计，也不改选其他时间档位。协议与投影会校验周期语法、分组、适用于非 Ranking 的粒度、筛选 ID 和已选筛选项 ID。Dashboard 只有在成功响应声明相应 capability 后才显示 `g`、`b`、`f`。V1 的本地 Top N/Other 调整只影响展示。V2 Ranking 改变 Top 时可能重新查询，因为 `query.top` 同时表达请求的数据源覆盖量；Other 仍只由实际返回的条目推导。
 
 V1 Dataset 可以在 Ranking 响应中为官方周期汇总的每个实体提供一个位于请求 `end_date` 的点；这个遗留坐标不代表按日归因。V2 Dataset 必须改为直接返回条目的标量 `value`，不得提供 point 或伪造日期。两个版本都只有在拥有相应真实数据时，才能为 Timeline、Stack 或 Calendar 声明同一分组。
 
@@ -500,7 +502,7 @@ V1 Dataset 可以在 Ranking 响应中为官方周期汇总的每个实体提供
 - `source_unavailable`
 - `internal_error`
 
-`unsupported` 可选，但 Dataset 应为每个可由用户修正的选择失败提供它。其精确 `field` 和请求的 `value` 标识被拒绝的控制项。特别是当选中的滚动周期不可用时，应使用 `{"field": "range.period", "value": "<period>"}`。ccuv 此时会清除旧图表：继续保留会让用户误以为周期切换未生效。对于其他字段，若已有已接受图表，ccuv 会保留它并在旁边显示警告。其他替换请求失败时，若请求身份不同则会清除旧数值事实，并展示带候选选择标题的错误状态。
+`unsupported` 可选，但 Dataset 应为每个可由用户修正的选择失败提供它。其精确 `field` 和请求的 `value` 标识被拒绝的控制项。特别是当选中的滚动周期不可用时，应使用 `{"field": "range.period", "value": "<period>"}`。不能仅凭字段名判断事实保留规则：数据影响身份不同的替换请求失败时，无论拒绝哪个控制项，都会隐藏旧数值事实；同一查询刷新失败可保留已接受事实并显示错误。拒绝周期时绝不能让图表暗示周期切换已成功。关联 Metric 切换是事务式流程：ccuv 可规范化目标字段并重试，最终失败时仍保留已接受 Metric 和事实。
 
 Dataset 错误消息应为本地化、面向用户的可操作文案。两种语言都应指出被拒绝的选择，并在适用时列出受支持的替代项。不得规定 ccuv 的快捷键或控件：Dataset 可运行于多个宿主，当前界面可用控件由宿主呈现。不要静默替换为其他周期或查询。
 
@@ -510,4 +512,4 @@ ccuv 会比较失败请求与已接受查询的数据影响身份。V1 与非 Ra
 
 仅精确等价且同时进行的请求会合并。V1 身份继续包括 argv 与执行上下文、Dataset ID、请求类型、时区、包含首尾的范围**及其 `range.period` 语义**、规范化筛选（键与选项均排序）、分组、粒度和 summary 周期/截至日期；其既有 chart kind 与呈现字段排除规则不变。V2 历史请求身份还包括显式 `chart_kind`、Metric ID、分区和影响源端覆盖的 Top。V2 Ranking 身份不含粒度，使用时间戳时则包含精确边界；时间戳按 UTC instant 规范化，因此同一时刻的不同 offset 可合并，不同秒级范围绝不会退化为同一日期 key。即使边界相同，只要 Dataset 声明的 period 原始写法不同，身份仍不同。刷新会产生新的亚日锚点与身份；比较请求使用其精确前期范围。样式、主题、密度、图例、Other、布局和 Pane 位置仍只影响呈现。v1 不支持重叠范围合并、interval/范围并集、已完成结果缓存、批处理或结果切片。
 
-自定义 Dashboard Pane 提供 **Source**（`e`）。已安装 Dataset Pane 只编辑图表类型与 Dataset ID，然后重新验证本地安装；任意命令 Pane 通过可 Tab 导航的表单编辑 Dataset ID 与 argv。按 Enter 会验证草稿并发起查询。影响数据的替换请求会立即显示候选标题和加载状态，而不是此前图表；同一查询的刷新失败可以保留已接受事实并显示错误，替换查询失败时只保留候选标题、范围和错误。`L` 打开每个 Pane 的有界 **Logs**，`y` 可复制；小写 `l` 循环 Timeline/Stack 图例。Logs 仅包含成功查询诊断和失败信息，绝不会解析或展示协议 stdout 作为结果数据。
+自定义 Dashboard Pane 使用 **Replace**（`r`），不再提供 Source（`e`）编辑器。共用选择器提供已安装 Dataset 的 Dataset/Metric/chart kind 选择，以及 Local command 的高级 Dataset ID 与命令表单（可用 Tab 导航）。按 Enter 会验证草稿并发起查询；动画 Advanced 页的 `e` 仍是独立的 Overlay 编辑器。影响数据的替换请求会立即显示候选标题和加载状态，而不是此前图表；同一查询的刷新失败可以保留已接受事实并显示错误，替换查询失败时只保留候选标题、范围和错误。`L` 打开每个 Pane 的有界 **Logs**，`y` 可复制；小写 `l` 循环 Timeline/Stack 图例。Logs 仅包含成功查询诊断和失败信息，绝不会解析或展示协议 stdout 作为结果数据。

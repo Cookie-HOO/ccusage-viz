@@ -61,8 +61,10 @@ archive per ccuv platform.
 
 Create an empty module and save this complete program as
 `cmd/example-activity/main.go`. It intentionally uses hard-coded facts so you
-can validate the contract before replacing `dailyFacts()` and `handleMonitor()`
-with your API, database, file, or local-service adapter.
+can validate the contract before replacing `handleChart()` and the Monitor
+branch with your API, database, file, or local-service adapter. This is a fixture,
+not production validation: validate Dataset/Metric IDs, chart kind, ranges,
+timezone, filters, grouping, and coverage before answering real requests.
 
 ```go
 package main
@@ -108,10 +110,6 @@ func ok(req Request, payload map[string]any) map[string]any {
 
 func descriptor() map[string]any {
     project := map[string]any{"id": "project", "label": text("Project", "项目")}
-    category := map[string]any{
-        "id": "category", "label": text("Category", "类别"), "mode": "multi_select",
-        "options": []any{map[string]any{"id": "work", "label": text("Work", "工作")}},
-    }
     historical := map[string]any{
         "granularities": []string{"day"}, "group_by": []any{nil, "project"},
         "periods": []string{"7d", "14d", "30d"},
@@ -242,7 +240,7 @@ and again before a live custom Monitor starts.
 | `metric_groups` | Optional ordered Groups with stable IDs and bilingual titles | Organizes related Metrics in the chooser and defines the `m/M` quick-switch boundary. |
 | `metrics` | One or more independent measurements; each may reference one Group with `group_id` | Lets users choose a Metric and prevents unsupported chart choices. |
 | `unit` | Stable unit ID, bilingual label, prefix/suffix, precision | Formats chart, table, and summary values. |
-| `aggregation` | `sum` for additive facts; `value` for source-owned values | Controls whether ccuv can locally project Top/Other and history. |
+| `aggregation` | `sum` for additive facts; `value` for source-owned values | Controls local date-series aggregation; V2 Ranking scalar entries still permit local sorting and Top/Other in either mode. |
 | `sum_format` | Optional `number` (default), `duration-minute`, or `duration-second` for a `sum` Metric | Formats ccuv-generated fallback values such as Other; Dataset-owned displays still win. |
 | `capabilities` | Dimensions and supported chart kinds | Gates static controls and validates requests ccuv sends. Historical Ranking may declare `max_items` when its source has a fixed raw-row limit. |
 | `runtime.filters` | Query-context filter dimensions, options, and `multi_select` / `single_select` mode | Returned only with each successful chart/Monitor response; enables the `f` filter editor for that accepted snapshot. |
@@ -255,7 +253,15 @@ set, such as GitHub project cumulative Stars and days since the last update.
 Keep them separate Metrics when their units, aggregation, Ranking order,
 displays, descriptions, summaries, or capabilities differ; the Group does not
 make any of those properties shared. Declare the Group once in `metric_groups`,
-then give each member the same `group_id`. Both fields are optional: omitting
+then give each member the same `group_id`. ccuv preserves compatible fields on
+`m/M`, normalizes partition/grouping for the target, and can retry reported
+unsupported query fields using target defaults/capabilities (bounded by field
+category). A target commits only after a successful response; accepted Metric
+and facts remain selected while pending and are retained on ultimate failure.
+Do not assume incompatible fields always reject a switch or that all startup
+defaults replace the current query.
+
+Both fields are optional: omitting
 all Groups preserves the flat legacy chooser, while a Metric without `group_id`
 remains a flat entry and is not eligible for `m/M`. Group titles are visible to
 users, so provide both languages. Empty Groups are valid but hidden by ccuv.
@@ -349,7 +355,7 @@ fallback. Custom `display` text is not reformatted. ccuv
 continues to calculate ordering, shares, comparison availability, colours, and
 rank movement from scalar values. At `full` and `detailed`, a non-fixed Ranking
 also receives a second ordinary chart request for the contiguous, equal-duration
-prior range. Keep flat item IDs stable; for partitioned results, matching uses
+prior range, unless the period is `all` or capability `comparison` is `none`. Keep flat item IDs stable; for partitioned results, matching uses
 `(group.id, series.id)`. A missing prior item is new, not zero. ccuv uses the
 matched scalar values to calculate absolute growth and rank movement locally. Do not
 return delta or previous-value fields. A concrete Ranking series may also provide
@@ -469,6 +475,15 @@ has a bilingual message. For an unsupported selection, add:
 ```json
 "unsupported":{"field":"query.group_by","value":"project"}
 ```
+
+Error retention follows request identity, not the rejected field alone. A failed
+ordinary replacement hides facts from a different selection and retains only the
+candidate title/range and error; a same-query refresh may retain accepted facts.
+Pending replacements show a localized `querying` marker without stale facts.
+Related-Metric switching is a separate transaction: target defaults/capabilities
+may normalize a reported unsupported field and retry, and ultimate failure rolls
+back to the accepted Metric and facts. A prior-range comparison failure leaves
+current Ranking visible without comparison markers.
 
 You may include successful nonblocking `warnings`, each with a stable code and
 bilingual message, for example a source timezone that could not be honored.

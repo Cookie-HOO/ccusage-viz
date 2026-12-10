@@ -108,18 +108,20 @@ A Dashboard Pane must name its style explicitly; bare `animate` is invalid:
 ccuv dashboard --pane "timeline --period 7d" --pane "animate rain"
 ```
 
-Dashboard presets do not add animation Panes automatically, but the Dashboard pane
-chooser can add an Animation pane with the default rain style; the pane's quick
-controls cycle every currently eligible catalog effect.
+The `single`, `wide-clock`, `narrow-clock`, and `all` presets include clock animation
+Panes. The Dashboard pane chooser can also add an Animation pane with the default
+rain style; its quick controls cycle every currently eligible catalog effect.
 
-For `monitor` styles `ranking` and `list`, the `mole-cat` attachment is enabled by default.
+For `monitor` styles `ranking`, `ranking-dot`, and `list`, the `mole-cat` attachment is enabled by default.
 In the advanced adjustment view, `s`/`S` cycles every effect declared by
 `term-animate`, followed by ccuv-local `none`. An enabled attachment starts
 with the `classic` library theme, independently of the Monitor chart theme.
-It stays hidden until the Monitor establishes a comparable accepted interval,
+For built-in Monitor, it stays hidden until a comparable accepted interval,
 then plays only when the latest **accepted** interval has a strictly positive
 aggregate token delta; a zero delta renders the eligible stateful scene idle.
 Baseline/rebaseline, pending, error, and discarded samples do not advance it.
+Custom Monitor uses its latest accepted source-owned observation total for activity,
+not a synthesized Token-delta sampling pair.
 `t`/`T` changes the retained attachment theme. `none` removes only that
 Monitor attachment and does not exist as a standalone `animate` or Dashboard
 Animation-pane style. Other Monitor styles do not expose or consume these
@@ -172,20 +174,21 @@ the conflict is caused by explicitly specifying a theme. `--ascii` without a
 
 | Option | Accepted values | Default | Applies to | Behavior |
 | --- | --- | --- | --- | --- |
-| `--period PERIOD` | Positive integer followed by `d`, `mo`, `q`, or `y` (for example `14d`, `13mo`, `1q`) | Timeline/Stack/Ranking: `14d`; Calendar: `365d` | Historical routes | Rolling range ending on the host machine's local date. |
+| `--period PERIOD` | Positive integer followed by `d`, `w`, `mo`, `q`, or `y` (for example `14d`, `2w`, `13mo`, `1q`); Ranking also accepts `all` | Timeline/Stack/Ranking: `14d`; Calendar: `365d` | Historical routes | Range ending on today in the selected timezone; `1w`, `1mo`, and `1y` mean week/month/year to date. |
 | `--since YYYY-MM-DD` | ISO date | unset | Historical routes | First date in a fixed or open-ended range. |
 | `--until YYYY-MM-DD` | ISO date | unset | Historical routes | Final date in a fixed range. Requires `--since`. |
 | `--agent VALUE` | Repeatable text | none | Historical routes and Monitor | Filter by a complete Agent value. |
 | `--model VALUE` | Repeatable text | none | Historical routes and Monitor | Filter by a complete model value. |
 | `--project VALUE` | Repeatable text | none | Historical routes and Monitor | Filter by a complete safe project label. |
-| `--interval SECONDS` | Finite number; at least `2` for historical charts | `10` | Historical routes | Refresh cadence while watching. |
+| `--interval SECONDS` | Finite number; at least `2` for historical charts | `10` | Historical routes | Continuous refresh cadence. |
 
-All historical dates and natural-day boundaries use the local IANA timezone of
+Historical chart dates and natural-day boundaries default to the local IANA timezone of
 the host running ccuv. `--timezone AREA/LOCATION` overrides that host default,
 and ccuv sends the resolved timezone explicitly with every custom Dataset
 request. Dashboard panes inherit the Dashboard timezone; a pane cannot override
 it. Copied commands retain `--timezone` so the same date interpretation can be
-reproduced.
+reproduced. Native Dashboard Header timezone alignment remains limited; see
+[known issues](known-issues.md).
 
 Repeat a selector to accept any of its values in that dimension, then combine
 dimensions together. For example, the following means **Agent A or B**, using
@@ -220,8 +223,10 @@ and display, and are shown in lowercase.
 
 ### Ranges and refresh
 
-`--period` selects a rolling range. `14d`, `3mo`, `1q`, and `1y` are valid;
-`0d`, `2w`, and `month` are not. When an explicit `--since` has no `--until`,
+`--period` selects a relative range. `14d`, `2w`, `3mo`, `1q`, and `1y` are valid;
+`0d` and `month` are not. `1w`, `1mo`, and `1y` select the current natural
+week, month, or year through today. Ranking additionally accepts `all` (from
+1971-01-01 through today); `1d` selects today. When an explicit `--since` has no `--until`,
 the end is today's date when the command starts. A range with both dates is
 fixed; relative periods can advance as the local natural day changes.
 
@@ -233,7 +238,7 @@ The following combinations are rejected:
 | `--until` without `--since` | An end date needs a start date. |
 | `--since` later than `--until` | Date order is invalid. |
 | Future `--until` | Historical data cannot end in the future. |
-| Historical `--interval` below `2` | Historical watching has a two-second minimum. |
+| Historical `--interval` below `2` | Historical refresh has a two-second minimum. |
 
 Historical charts refresh continuously through the Dashboard host.
 
@@ -241,21 +246,25 @@ Historical charts refresh continuously through the Dashboard host.
 
 - `minimal` omits summary and audit; `compact` adds current/filter summary and
   is suitable for panes; `full` adds comparisons and observed metrics without
-  an audit footer; `detailed` adds that footer and is the standalone default.
+  an audit footer; `detailed` adds that footer. Focused Ranking defaults to `full`,
+  while other focused charts default to `detailed`.
 - Timeline styles are `linear`, `step`, `no-line`, `points`, `line-points`,
   `stem`, and `area`. A grouped Timeline (`--by ...`) cannot use `area`.
 - Calendar styles are `relative` and `grid`.
 - Stack styles are `stacked`, `stacked-pattern`, `grouped`, `grouped-thin`, and
   `normalized`.
-- Ranking styles are `bar`, `dot`, and `dots`.
-- Monitor styles are `bars`, `line`, `step`, `points`, `line-points`, `ranking`,
-  and `list`. A grouped Monitor cannot use `bars`.
+- Ranking styles are `bar`, `dot`, `dots`, and `list`.
+- Monitor styles are `ranking` (default), `ranking-dot`, `list`, `line`, and
+  `cumulative-bars`. `ranking`, `ranking-dot`, and `list` enable the Mole Cat
+  attachment animation by default.
 
-Grouping happens after filters. For Timeline and Monitor, `--top` requires a
-`--by` dimension and defaults to `3` when grouping is selected without an
-explicit Top count. Ranking always groups (default `--by project`) and defaults
-to `--top 10`. Top must be a positive integer. `--other show|hide` controls
-whether Timeline and Ranking display the remaining grouped values as **Other**.
+Grouping happens after filters. Timeline accepts `--by composition|agent|model|project`
+(default total); Stack accepts the same dimensions (default `composition`).
+Composition splits Token categories; Stack's `--cache combined|split` applies only
+to composition. Timeline, Stack, and Monitor `--top` require grouping and default
+to `3` when grouped. Ranking always groups (default `project`), also accepts
+`composition`, and defaults to `--top 10`. Top must be positive.
+`--other show|hide` controls the remainder in Timeline, Stack, and Ranking.
 
 ### Project aggregation and attribution coverage
 
@@ -333,10 +342,10 @@ ccuv chart timeline --period 30d --by model --top 5 --style line-points
 
 | Option | Values/default | Meaning |
 | --- | --- | --- |
-| `--by` | `agent`, `model`, `project`; default total | Group time-series values. |
+| `--by` | `composition`, `agent`, `model`, `project`; default total | Group time-series values or Token categories. |
 | `--top` | Positive integer; default `3` after choosing `--by` | Number of displayed groups. Requires `--by`. |
 | `--other` | `show` (default), `hide` | Show/hide the remainder after Top selection. |
-| `--granularity` | `day` (default), `month`, `quarter`, `year` | Bucket the historical range. |
+| `--granularity` | `day` (default), `week`, `month`, `quarter`, `year` | Bucket the historical range. |
 | `--weekdays` | `show` (default), `hide` | Show/hide weekday labels where relevant. |
 | `--legend` | `below-title` (default), `inside`, `hidden` | Legend placement. |
 | `--style` | Timeline styles | `area` is unavailable when grouped. |
@@ -350,7 +359,7 @@ ccuv chart calendar --period 1y --style grid
 | Option | Values/default | Meaning |
 | --- | --- | --- |
 | `--style` | `relative` (default), `grid` | Calendar heatmap presentation. |
-| Historical shared options | See above | Range, filters, locale/process/presentation, and watch behavior. |
+| Historical shared options | See above | Range, filters, locale/process/presentation, and continuous refresh. |
 
 Calendar has no grouping, Top, Other, granularity, weekday-label, or legend
 option.
@@ -363,8 +372,11 @@ ccuv chart stack --period 30d --granularity month --cache split
 
 | Option | Values/default | Meaning |
 | --- | --- | --- |
-| `--cache` | `combined` (default), `split` | Combine cache tokens or show cache reads and creation separately. |
-| `--granularity` | `day` (default), `month`, `quarter`, `year` | Bucket the historical range. |
+| `--by` | `composition` (default), `agent`, `model`, `project` | Select Token composition or grouped totals. |
+| `--top` | Positive integer; default `3` | Number of displayed groups. |
+| `--other` | `show` (default), `hide` | Show/hide the remainder after Top selection. |
+| `--cache` | `combined` (default), `split` | Composition only: combine cache tokens or show reads and creation separately. |
+| `--granularity` | `day` (default), `week`, `month`, `quarter`, `year` | Bucket the historical range. |
 | `--weekdays` | `show` (default), `hide` | Show/hide weekday labels where relevant. |
 | `--legend` | `below-title` (default), `hidden` | Legend visibility. |
 | `--style` | Stack styles | Select stack/group/normalized rendering. |
@@ -383,15 +395,15 @@ ccuv chart ranking --period 30d --by project --top 15 --other hide --style dots
 
 | Option | Values/default | Meaning |
 | --- | --- | --- |
-| `--by` | `project` (default), `agent`, `model` | Ranking dimension. |
+| `--by` | `project` (default), `agent`, `model`, `composition` | Ranking dimension. |
 | `--top` | Positive integer; default `10` | Number of ranked values. |
 | `--other` | `show` (default), `hide` | Show/hide values outside Top. |
-| `--style` | `dot` (default), `bar`, `dots` | Ranking representation. |
+| `--style` | `dot` (default), `bar`, `dots`, `list` | Ranking representation. |
 
 ### Monitor `monitor`
 
 `Monitor` is the chooser and product type. Rendered Monitor headings name the
-active view instead: **Trend**, **Ranking**, **List**, or **Cumulative bars**.
+active view instead: **Ranking**, **List**, **Trend**, or **Cumulative bars**.
 For example:
 
 ```text
@@ -421,7 +433,7 @@ timeline marker.
 | `--by` | `agent`, `model`, `project`; default total | Group observed throughput. |
 | `--top` | Positive integer; default `3` after choosing `--by` | Number of displayed groups. Requires `--by`. |
 | `--legend` | `below-title` (default), `inside`, `hidden`, `values` | Legend mode. |
-| `--style` | Monitor styles | Grouped Monitor cannot use `bars`; `list` includes process/item detail. |
+| `--style` | `ranking` (default), `ranking-dot`, `list`, `line`, `cumulative-bars` | Ranking/list include observed-item detail; `line` is the only rolling-window trend style. |
 
 Monitor is always continuous. In total mode it
 reports total tokens per minute. Grouped `model` reports model throughput;
@@ -455,17 +467,18 @@ ccuv dashboard wide --demo medium
 ccuv dashboard narrow --demo large
 ```
 
-`--empty` instead suppresses default ccusage pane assembly, header work, and
-ccusage data dependencies. The resolved default grid or explicit `--columns`/`--spotlight` topology
-is filled with temporary `empty` panes. It does not add a clock; clock presets
-retain their existing first clock pane.
+Unnamed `--empty` suppresses default ccusage pane assembly and Header work. It
+keeps explicit `--pane` fragments and pads their list to at least four Panes with
+`empty` panes; topology controls placement, not the padding count. It adds no clock.
+Explicit data Panes still query their sources. Named `--empty` replaces every Pane,
+including clocks, while retaining preset settings and never modifying the saved preset.
 
 ```bash
 ccuv dashboard --empty --columns 2 --spotlight 0 \
   --pane 'empty' \
   --pane 'chart timeline --dataset weread --command "weread ccuv"' \
   --pane 'empty' \
-  --pane 'animate --style rain'
+  --pane 'animate rain'
 ```
 
 An `empty` pane has no provider, scheduler, data, or summary contribution, but
@@ -494,8 +507,8 @@ such as `https://github.com/Cookie-HOO/ccuv-dataset-weread` (or
 platform archive and requires GitHub's SHA-256 digest or a supported checksum
 asset before offering installation. Unavailable platforms remain visible but
 cannot be installed. Selecting a ready installed dataset then selects Timeline,
-Stack, Calendar, or Ranking. ccuv replaces the existing pane only after the
-initial custom query succeeds. `x`
+Stack, Calendar, or Ranking. After a valid selection, ccuv immediately installs the new Pane and starts its
+query; failures are shown in the new Pane rather than restoring the replaced Pane. `x`
 deletes an empty pane and compacts the rest without adding a placeholder.
 
 ### Presets
@@ -504,13 +517,14 @@ deletes an empty pane and compacts the rest without adding a placeholder.
 | --- | --- | --- | --- |
 | `single` | Analog Clock only, without a text overlay or Dashboard frame | `1 / 0` | `minimal` |
 | `wide` | Timeline, Stack, Ranking, Monitor grouped by model | `2 / 0` | `framed` |
-| `wide-clock` | Digital Clock, then the standard wide panes | `2 / 1` with a compact first row | `framed` |
+| `wide-clock` | Digital Clock with time-state overlay, 14-day Timeline, project Ranking, cumulative Monitor, Monitor ranking | `2 / 1` | `split` |
 | `narrow` | 14-day Timeline, project Ranking, model Monitor | `1 / 0` | `framed` |
-| `narrow-clock` | Digital Clock, then narrow panes | `1 / 0` with a short first row | `framed` |
-| `all` | Two Timelines, Calendar, Ranking, two Stacks, and four Monitor variants | `2 / 0` | `split` |
+| `narrow-clock` | The same clock and four chart panes as `wide-clock` in one column with `1:9:5:5:5` row weights | `1 / 0` | `split` |
+| `all` | The complete `narrow-clock` composition plus additional Timeline, Calendar, Ranking, Stack, and Monitor examples | `2 / 0` | `split` |
 
-The default `wide` panes use compact density and deliberately use separate
-chart themes/styles. `single`, `wide-clock`, and `narrow-clock` are the clock
+The `wide` preset explicitly sets every Pane to `compact` density and deliberately
+uses separate chart themes/styles; the generic Ranking Pane default is `full`. `all` is a broad gallery: remove, replace, or rearrange its
+Panes to derive a personal Dashboard. `single`, `wide-clock`, and `narrow-clock` are the clock
 presets: their clock is a complete animation Pane, not a Dashboard header.
 `single` uses Analog Clock; `wide-clock` and `narrow-clock` use Digital Clock.
 
@@ -518,7 +532,8 @@ Built-in presets remain startup templates, while topology is independently contr
 `--columns` and `--spotlight`. Named built-in or
 saved presets launched as `ccuv dashboard <name>` are deliberately closed: they
 reject `--pane` and every configuration override except `--demo`, `--lang`,
-`--empty`, and `--ccusage-bin`.
+`--empty`, `--ccusage-bin`, `--timezone`, `--columns`, `--spotlight`, and repeated
+`--column-weight` / `--row-weight`.
 
 ### Build a custom Dashboard
 
@@ -539,8 +554,8 @@ ccuv dashboard \
 
 The first N spotlight Panes occupy full-width rows; remaining Panes flow into the configured columns.
 
-A custom pane defaults to `compact` density unless the fragment explicitly
-contains `--density`. For example, an installed WeRead Dataset needs no binary
+A Ranking Pane (built-in or Dataset) defaults to `full` density; other chart
+Panes default to `compact`, unless the fragment explicitly contains `--density`. For example, an installed WeRead Dataset needs no binary
 path or fixed dates:
 
 ```bash
@@ -559,12 +574,12 @@ ccuv dashboard --empty --columns 1 --spotlight 0 \
 | `--theme THEME` | `classic` | Dashboard shell theme, distinct from each Pane chart theme. |
 | `--columns C` | Positive integer; preset/default supplies a value | Panes per ordinary row. |
 | `--spotlight N` | `0..Pane count`; preset/default supplies a value | Number of leading full-width Pane rows. |
-| `--column-weight WEIGHT` | Repeated positive integers | Hidden advanced startup-only logical column shares. Count must match layout columns. |
-| `--row-weight WEIGHT` | Repeated positive integers | Hidden advanced startup-only logical row shares. Count must match layout rows. |
+| `--column-weight WEIGHT` | Repeated positive integers | Hidden advanced logical column shares. Count must match layout columns; supported with named presets. |
+| `--row-weight WEIGHT` | Repeated positive integers | Hidden advanced logical row shares. Count must match layout rows; supported with named presets. |
 | `--refresh-interval SECONDS` | `15`; presets may supply their own default | Dashboard-wide historical refresh cadence; minimum `1`. |
 | `--sampling-interval SECONDS` | `15`; presets may supply their own default | Dashboard-wide Monitor sampling cadence; minimum `1`. |
 | `--header-style STYLE` | `hidden`, `compact`, `banner`, `panel`; default `panel` | Dashboard header rendering. |
-| `--header-summary SUMMARY` | `day`, `month`, `quarter`, `year`, `none`; default `day` | Header aggregate period. |
+| `--header-summary SUMMARY` | `day`, `week`, `month`, `quarter`, `year`, `none`; default `day` | Header aggregate period. |
 | `--header-interval SECONDS` | `60` | Header refresh cadence; minimum `1`. |
 | `--style STYLE` | `minimal`, `split`, `framed`, `accent`; default `split` unless preset supplies one | Dashboard shell/chrome style, not a chart style. |
 
@@ -578,20 +593,19 @@ A Dashboard host owns its layout, shell theme/style, headers, input loop, and
 cadences. A Pane owns chart selection, range/window, grouping, Top/Other,
 filters, chart theme/style/density, and chart-specific configuration.
 
-Pane fragments may contain a chart command (`timeline`, `calendar`, `stack`,
-`ranking`, or `monitor`), optionally prefixed by `chart`, plus `animate` with an
-explicit style or `empty`. A Dataset pane always requires `--dataset`; choose
+Built-in Pane fragments start directly with `timeline`, `calendar`, `stack`,
+`ranking`, or `monitor`; they cannot use a `chart` prefix. Other forms are
+`animate EFFECT` and `empty`. Dataset fragments use `chart KIND --dataset ID`. A Dataset pane always requires `--dataset`; choose
 exactly one source: a bare `--dataset ID` for an installed Dataset, or `--command`
 for an arbitrary command. The legacy `custom` prefix remains accepted for
-historical Dataset pane fragments but is not the documented form and does not
-support Monitor. Command text becomes argv with
+Dataset pane fragments, including Monitor, but is not the recommended form. Command text becomes argv with
 `shlex.split` and runs without a shell. Dashboard presets remain token-consumption
 startup templates; they do not become Dataset presets. All fragments must not include
 host/lifecycle options such as:
 
 ```text
---interval --watch --ascii --demo --lang
---ccusage-bin --query-timeout --pane --grid --refresh-interval
+--interval --ascii --demo --lang --timezone
+--ccusage-bin --query-timeout --pane --columns --spotlight --refresh-interval
 --sampling-interval --header-style --header-summary --header-interval
 --help --version -h
 ```
@@ -599,7 +613,9 @@ host/lifecycle options such as:
 A Dashboard header deliberately runs an unfiltered, all-Agent aggregate query;
 it does not become a summary of the focused Pane's filters. Likewise, Dashboard
 `--style` controls Dashboard chrome while a Pane's `--style` controls that
-chart. Dashboard's sampling cadence is host-wide, so Monitor Pane adjustment does not expose a Pane-local interval control.
+chart. Dashboard's sampling cadence is host-wide, so Monitor Pane adjustment (including
+focused `chart monitor`) has no runtime `i` interval control. `--grid`, `--layout`,
+and `--watch` are removed interfaces, not valid host options.
 
 <!-- guide:interactive-controls -->
 
@@ -619,7 +635,7 @@ Dashboard or Pane mode:
 | `h` | Open contextual Help from the chart view. |
 | `e` | In a non-chart text view, go to the final line. |
 | `Up` / `Down` | In a non-chart text view, scroll one rendered line. |
-| `v` / `V` | Cycle forward / backward through chart, compact command, full command, Markdown table, and JSON. |
+| `v` / `V` | After `m` enters Pane adjustment, cycle chart, compact command, full command, Markdown table, and JSON. Ordinary Dashboard browse mode cycles chart/full-command instead. |
 | `y` | Copy the current command/data text from a non-chart view. |
 | `m` | Open adjustment only from the chart view. |
 | `s` / `d` / `l` | In supported adjustment pickers: style / density / legend controls. |
@@ -651,15 +667,16 @@ Historical `p/P` traverses the shared sequence `7d → 14d → 30d → 90d → 1
 365d → 1w → 1mo → 1y`; at either endpoint it wraps to the other end. `1w`,
 `1mo`, and `1y` mean This week, This month, and This year respectively, ending
 at today. The sequence applies to every historical token or Dataset chart, not
-just its current granularity. On a fixed explicit-date range it has no effect.
+just its current granularity. Ranking adds `1d` before `7d` and `all` after `1y`.
+On a fixed explicit-date range it has no effect.
 
 ### Historical adjustment flow
 
 For Timeline, Calendar, Stack, and Ranking, press `m` in chart view. The
 picker previews changes, `a` switches **Quick** and **Advanced** pages, and
-`Enter`/newline commits the current candidate. `Esc` cancels the picker.
+`Enter`/newline and `Esc` leave adjustment while preserving already-effective settings; only child drafts have commit/cancel semantics.
 Visual-only changes update the preview immediately; data-affecting changes are
-used by the subsequent configuration refresh after commit.
+applied immediately and schedule matching configuration refresh work.
 
 Adjustment mode closes automatically after **three minutes** with no keyboard or
 mouse interaction. Enter, `Esc`, and that timeout restore ordinary Dashboard
@@ -672,16 +689,21 @@ to browse mode.
 | --- | --- | --- |
 | Timeline | `p/P` period; `g/G` granularity; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style | `f` filters; `o` Other; `l` legend; `k` weekday labels |
 | Calendar | `p/P` period; `d` density; `t/T` theme; `s/S` style | `f` filters |
-| Stack | `p/P` period; `g/G` granularity; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style | `f` filters; `o` Other; `c` cache mode; `l` legend; `k` weekday labels |
+| Stack | `p/P` period; `g/G` granularity; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style | `f` filters; `o` Other; `l` legend; `k` weekday labels |
 | Ranking | `p/P` period; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style | `f` filters; `o` Other; `%` shares; `C` label colors; `l` band legend |
-| Monitor | Timeline styles: `w` window; `i` sampling interval; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style. `cumulative-bars`: `w` Today/Yesterday; `g` hour/30 min; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style. Ranking/list omit `w`. | `f` filters; `l` legend |
+| Monitor | `line`: `w` window; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style. `cumulative-bars`: `w` Today/Yesterday; `g` hour/30 min; `b/B` grouping; `+/-` Top; `d` density; `t/T` theme; `s/S` style. Ranking/ranking-dot/list omit `w`. | `f` filters; `l` legend |
 
 `p` advances and `P` reverses through the shared historical sequence
 `7d → 14d → 30d → 90d → 180d → 365d → 1w → 1mo → 1y`. `1w`, `1mo`, and `1y`
 are week-to-date, month-to-date, and year-to-date periods. Both directions wrap;
-neither changes a fixed explicit-date range. Grouping/style changes retain a
+neither changes a fixed explicit-date range. Ranking additionally cycles `1d` and
+`all`. Grouping/style changes retain a
 compatible style; for example changing Timeline to grouped mode will replace
 `area` with a compatible style.
+
+Stack cache mode is startup-only: use `--cache combined` (default) or
+`--cache split`. There is no cache-switching shortcut; `c` remains the global
+controls toggle even while adjusting a Stack Pane.
 
 ### Candidate data while querying
 
@@ -698,7 +720,7 @@ show `refreshing`, but does not show `querying`.
 | Timeline/Stack granularity | Accepted daily records are reprojected immediately. If only out-of-range comparison coverage is missing, the chart and current values remain visible; only comparison values show `??` with `querying`. |
 | Historical visual controls | Existing accepted facts are immediately restyled or reprojected; no `querying` marker. |
 | Monitor grouping or filters | The pane enters an empty safe sampling view with `querying`; prior observations are not relabeled as the candidate grouping/filter. |
-| Monitor window, Top, interval, distribution day/granularity, or visual controls | Retained observations are immediately reprojected or restyled; no `querying` marker. |
+| Monitor window, Top, distribution day/granularity, or visual controls | Retained observations are immediately reprojected or restyled; no `querying` marker. |
 
 `??` therefore means that the specific displayed fact is not yet verified for
 the active candidate. When the matching result is accepted, the marker and its
@@ -727,12 +749,14 @@ Press `m` or `M` from Monitor's chart view. `a` switches pages;
 
 | Page | Controls |
 | --- | --- |
-| Quick | Timeline styles: `w` window and `i` sampling interval; `cumulative-bars`: `w` Today/Yesterday, `g` hour/30 min, and `i` sampling interval; ranking/list omit `w`; all applicable styles retain `b/B` grouping, `+/-` Top, `d` density, `t/T` theme, and `s/S` style |
+| Quick | `line`: `w` window; `cumulative-bars`: `w` Today/Yesterday and `g` hour/30 min; ranking/ranking-dot/list omit `w`; all applicable styles retain `b/B` grouping, `+/-` Top, `d` density, `t/T` theme, and `s/S` style |
 | Advanced | `f` filters; `l` legend |
 
 Grouping and filters require a fresh matching observation baseline; window
-changes reproject retained observations immediately. When the interval changes,
-Monitor rebuilds its scheduler. Appearance-only changes apply without
+changes reproject retained observations immediately. Sampling is host-owned: there
+is no runtime `i`, even in focused `chart monitor`; configure startup cadence with
+`--interval` (focused chart) or `--sampling-interval` (Dashboard).
+Appearance-only changes apply without
 pretending to recreate prior observation history.
 
 ### Dashboard controls
@@ -766,14 +790,14 @@ text is shown. Enter, `Esc`, or the inactivity timeout exits adjustment and
 restores every Pane to chart view. In chart view, `r` replaces it; `N` inserts
 before; `n` inserts after; `x` deletes it when more than one Pane remains;
 `[`/`]` reorder it; and `Tab` moves focus to the next Pane. `{`/`}` adjust
-logical column shares; `_`/`=` adjust logical row shares. Focused Pane Quick
+logical column shares; `J`/`K` adjust logical row shares. Focused Pane Quick
 keys are the historical/Monitor chart controls listed above, except Monitor has
 no `i` because sampling belongs to the Dashboard host. Global Dashboard
 adjustment uses `t/T` for shell theme, `s/S` for shell style, `H` for header
-style, `p/P` for header-summary scope, and `z` for layout. Pressing `z` opens the layout
-chooser: use `j`/`k` or arrow keys to select a compatible layout, then `Enter`
-to apply it or `Esc` to cancel. Fixed-capacity layouts that cannot fit the
-current Pane count remain listed as unavailable and are skipped by navigation.
+style, `p/P` for header-summary scope (including week), and `z` for topology.
+Pressing `z` opens a transactional columns/spotlight editor: Up/Down or `j`/`k`
+selects a field, Left/Right or `-`/`+` changes it, Enter commits the whole edit,
+and Escape cancels. Live previews do not change accepted state until commit.
 
 <!-- guide:troubleshooting -->
 
@@ -784,12 +808,12 @@ current Pane count remain listed as unavailable and are skipped by navigation.
 | Live query cannot find `ccusage` | Install `ccusage`, put it on `PATH`, or pass `--ccusage-bin`. Use `--demo` to explore without it. |
 | A chart is too small or clipped | Enlarge the terminal, reduce density, or use a narrower Dashboard preset/layout. Chart renderers enforce minimum useful sizes. |
 | Grouped Timeline rejects `area` | Choose another Timeline style or remove grouping. |
-| Grouped Monitor rejects `bars` | Choose a line/ranking/list Monitor style or remove grouping. |
+| A saved Monitor uses removed `bars`, `step`, `points`, or `line-points` style | Replace it with `ranking`, `ranking-dot`, `list`, `line`, or `cumulative-bars`; removed styles are rejected rather than silently remapped. |
 | `--top` is rejected | Supply a positive value and a grouping dimension where required. |
 | `--ascii` and theme conflict | Omit the explicit `--theme`; for Dashboard, also omit explicit Pane themes. |
-| Dashboard command is rejected | Use a preset, or supply at least one quoted `--pane`; do not mix a preset with `--grid`, or `--layout` with a preset/grid. |
+| Dashboard command is rejected | Use a preset, quoted `--pane` fragments, or `--empty`. Named presets reject `--pane` and unsupported overrides; use `--columns` / `--spotlight`, not removed `--grid` / `--layout`. |
 | Pane fragment is rejected | Keep host/lifecycle options at Dashboard level; the fragment should only describe a supported chart, `empty`, animation, or custom source. |
-| Custom command fails or returns invalid protocol data | Inspect `L` Logs. The previous valid custom rendering is retained; see the [custom command protocol](custom-command-protocol.md) for the JSON contract. |
+| Custom command fails or returns invalid protocol data | Inspect `L` Logs. Same-query refresh may retain accepted facts; replacement-query failures hide incompatible facts. Related-Metric switching has separate rollback semantics; see the [custom command protocol](custom-command-protocol.md). |
 | Monitor does not show old historical throughput | This is expected: it observes only snapshots gathered by the current process. |
 | Runtime adjustment disappeared after exit | This is expected: adjustments are session-local. Reuse a copied command by saving it yourself. |
 
@@ -801,7 +825,7 @@ normal help intentionally omits advanced `--query-timeout` and Dashboard weight
 options; this guide records them so their constraints are clear.
 
 
-## Flexible Dashboard topology (0.3.5)
+## Flexible Dashboard topology (0.4.2)
 
 Dashboard presets (`single`, `wide`, `wide-clock`, `narrow`, `narrow-clock`, and `all`) are complete startup configurations. Spatial layout is independent and uses two integers:
 
@@ -811,4 +835,4 @@ ccuv dashboard wide --columns 3 --spotlight 2
 
 The first `--spotlight N` Panes are full-width rows from top to bottom. Remaining Panes flow left-to-right into `--columns C` columns. `--column-weight` and `--row-weight` may be repeated to reproduce exact proportions. In global adjustment mode, press `z`; use Up/Down or `j`/`k` to select a field, Left/Right or `-`/`+` to change it, Enter to commit, and Escape to cancel. The live preview does not modify accepted state until commit. With a Pane selected, `{`/`}` resize its column and `J`/`K` resize its row.
 
-`--grid`, `--layout`, `spotlight-wide`, and `spotlight-wide2` are no longer supported. Saved Dashboard presets use schema `ccuv.dashboard-presets/v2`; v1 collections are intentionally not migrated. `dashboard --empty` creates four temporary empty Panes, while topology only controls their placement.
+`--grid`, `--layout`, `spotlight-wide`, and `spotlight-wide2` are no longer supported. Saved Dashboard presets use schema `ccuv.dashboard-presets/v2`; v1 collections are intentionally not migrated. Unnamed `dashboard --empty` retains explicit fragments and pads to at least four Panes with temporary empty Panes; topology only controls placement. Named `--empty` replaces all preset Panes, including clocks.
