@@ -6,6 +6,39 @@
 - **次版本（`0.x.0`）**：`1.0` 前重大的新面向用户能力或数据源集成。
 - 在 `1.0` 前，公开接口仍可能在各个版本之间变化。
 
+## 0.4.3
+
+本补丁版本精简 Dashboard 默认组合与 Monitor 展示，修复年度汇总崩溃，并将当前文档与公开 CLI 对齐。不改变内置 Token 计算、Dataset 协议标识或查询/保留契约，不增加 collector 或已完成结果缓存。
+
+### Monitor 展示与动画
+
+- Monitor 默认使用 `ranking` 与 Mole Cat 附件；`ranking-dot`、`list` 也默认启用附件，覆盖原生与 Custom Pane。运行时切入这些样式会启用/恢复默认附件。动画只影响呈现，在 Pane 剩余空间内显示；内置活动状态等待可比较的已接受采样区间。
+- 可选循环为 `ranking`、`ranking-dot`、`list`、`line`、`cumulative-bars`。移除重复的滚动窗口样式 `bars`、`step`、`points`、`line-points`，只保留 `line` 吞吐趋势。Custom value 指标仍不提供累计柱。
+- Custom Monitor `ranking-dot` 的 Top 范围改用最新已接受 observation，与其他排名类视图一致，不再按保留的趋势历史计算。
+
+### 时钟预设与可编辑画廊
+
+- `wide-clock` 与 `narrow-clock` 在数字时钟和右下角时间状态命令 Overlay 下共享四图：Nord 14 天 `line-points` Timeline、Gruvbox 14 天项目 `dot` Ranking（Top 11）、Classic 模型 `cumulative-bars` Monitor（Top 3）、Dracula 模型 `ranking-dot` Monitor（Top 3，含 Mole Cat）。两个 Monitor 启动观察窗口均为 1h，累计柱继续使用独立的本地自然日分桶语义。
+- `narrow-clock` 单列行比例为 `1:9:5:5:5`；`wide-clock` 保留顶部全宽时钟与下方双列，行比例为 `1:9:5`（布局引擎展开为 `2:18:10`）。二者使用 `split` 外壳与紧凑图表密度。
+- `all` 改为 16 Pane 可编辑画廊，包含完整时钟/四图组合及其他 Timeline、Calendar、Ranking、Stack、Monitor 示例。用户可删除、替换、重排和调整尺寸，再保存自己的 Dashboard；它覆盖全部保留的 Monitor 样式，但不穷举所有效果、主题和参数组合。
+
+### 年度汇总崩溃修复
+
+- 补齐中英文 `summary.year_over_year.year` 文案。之前将 Dashboard Header 汇总切到 `year` 后，年度同比在 ready、pending 或 failed 状态下均可能使 TUI 退出。根因是本地化键缺失，不代表用户历史数据缺失；回归测试覆盖两种语言及三种比较状态。
+- 本修复**不包含**原生 Header 的独立时区限制，详见[已知问题](known-issues.zh-CN.md#dashboard-token-header-可能与选定时区不一致)。
+
+### CLI 与上下文帮助
+
+- 修正 Dataset `list`/`add-local` 帮助路由与 `--lang=...` 识别，补充本地化 Dataset 参数说明，以及准确的图表、周期、动画默认值和具名预设说明。
+- TUI Help 按浏览、文字、空白、动画、拓扑草稿和 Monitor 上下文展示；移除旧 Grid 操作，明确累计柱日期/分桶控制。Overlay 编辑器的 `?` 可按提示关闭帮助；帮助滚动按实际内容渲染宽度计算。移除 Stack 缓存切换绑定及快捷键修改逻辑：只通过启动参数 `--cache combined|split` 配置，全局 `c` 始终切换控制栏。
+- 在设计哲学现有详细分类前增加总纲，保留分类结构并修正不准确的例外。
+
+### 文档与兼容性
+
+- 将当前 README、使用指南、架构、设计哲学、Dataset 指南、协议、路线图和截图命令与聚焦 Dashboard Host、columns/spotlight 拓扑、实际预设覆盖参数、空白 Pane 行为、Metric 切换规范化和来源事实接受规则对齐。历史设计规格及旧版本说明保留为历史记录。
+- 显式 CLI 或已保存预设使用被移除的 Monitor 样式时直接报错，不自动回退或迁移；旧命令/预设需要显式修改。历史 Timeline 的 `step`、`points`、`line-points` 不受影响。已保存配置保留自己的声明式内容与显式附件选择；内置模板变更不会改写用户预设，也不会覆盖同名用户预设。
+- `term-animate` 继续锁定 0.1.2，依赖范围仍为 `>=0.1.2,<0.2.0`，此次不升级动画库。预设 schema 保持 `ccuv.dashboard-presets/v2`。
+
 ## 0.4.2
 
 `0.4.2` 是补丁版本，改进 Dataset 图表呈现，修复 Custom Pane 生命周期与查询行为。
