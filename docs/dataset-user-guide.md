@@ -94,7 +94,7 @@ In `ccuv dataset`:
 | Select | `j` / `k` or arrows | Moves the selected registration. |
 | Details | Enter | Shows Metrics, supported charts, environment variables, source, and version. Enter/Escape returns. |
 | Add | `+` | Choose official, GitHub, or local command source. |
-| Refresh | `r` | Re-runs Probe for every enabled Dataset, updates safe metadata, and checks managed official/GitHub Datasets for new releases. The completion notice reports unavailable and upgradeable counts. Dashboard also performs a fresh Probe for the Dataset selected in its chooser before it advances to Metric/kind selection. |
+| Refresh | `r` | Re-runs Probe for every enabled Dataset, updates safe metadata, and checks managed official/GitHub Datasets for new releases. The completion notice reports unavailable and upgradeable counts. Dashboard's chooser uses the successful registered Probe snapshot without blocking on a new Probe; a Custom Monitor still performs a fresh runtime Probe before sampling. |
 | Enable/disable | `d` | Toggles the selected registration's availability in Dashboard and refreshes. |
 | Remove | `x` | Confirms removal. Local removal deletes only ccuv's registration; managed official/GitHub removal also deletes its installed artifact. |
 | Upgrade current | `u` | Confirms and upgrades only the selected Dataset when it has a detected release. |
@@ -152,11 +152,12 @@ selected Metric always regains its context.
 
 In a selected Custom chart pane, `m` and `M` cycle forward and backward among
 Metrics in the current Group that support the active chart kind. ccuv keeps the
-current query choices; if the next Metric's declared chart capability cannot
-accept the current period, grouping, or granularity, it leaves the current
-Metric unchanged and shows a short warning. A successful switch replaces the
-selected Metric; a failed target request leaves the prior chart or Monitor
-selected.
+compatible query choices rather than blindly applying all target startup
+defaults. It normalizes partition/grouping against the target capability and can
+retry a reported unsupported period, partition, grouping, non-Ranking granularity,
+filter, or Top using target defaults/capabilities. Only a successful target
+response commits the switch. While pending, the accepted Metric and facts remain
+selected; ultimate failure rolls back to the prior chart or Monitor with an error.
 
 In a Custom historical Pane, `p` / `P` cycles only through the selected Metric
 and chart kind's non-empty ordered `periods` declaration. If `periods` is omitted,
@@ -182,8 +183,10 @@ runtime filter option. Run `ccuv chart KIND --help`
 to see the accepted presentation arguments. A Dataset cannot accept built-in
 `--agent`, `--model`, `--project`, or `--cache` alongside `--dataset`.
 
-When the Dataset cannot supply an accepted request, ccuv preserves its current
-view and shows its localized error. If a Dataset default itself is invalid, ccuv
+When a same-query refresh fails, ccuv may retain its accepted view with the
+localized error. A changed query immediately shows the candidate title/range and
+`querying` state without stale facts; if it fails, only the candidate/error remains.
+Related-Metric switches are separate transactions and roll back on ultimate failure. If a Dataset default itself is invalid, ccuv
 ignores just that field and opens the chart with the normal standalone default.
 
 ### Ranking label colors and V2 bands (ccuv 0.4.1+)
@@ -237,14 +240,29 @@ Dataset authors should follow the [developer guide](dataset-developer-guide.md#r
 
 1. Start `ccuv dashboard --empty` for a clean layout, or open your normal
    Dashboard.
-2. Focus an empty Pane and press `r` (or double-click it) to choose a type.
+2. Double-click an empty Pane to select it, then press `r` to choose a type.
 3. Choose **Dataset**, select an Available registration, then select a Metric
    if the Dataset has more than one. When it declares Metric Groups, Metrics
    appear indented below their Group headings.
 4. Select one chart kind from the kinds that Metric declared.
-5. ccuv starts a fresh Probe, applies valid Dataset defaults, then queries the
-   Pane. A setup or source failure appears in the Pane instead of replacing data
+5. ccuv uses the registered Probe snapshot for selection, applies valid Dataset
+   defaults, then queries the Pane. A Custom Monitor first performs a fresh runtime
+   Probe. A setup or source failure appears in the Pane instead of replacing data
    with zero.
+
+`r` also replaces an existing Pane through the same chooser. Choose **Local
+command** for the advanced Dataset ID/command form; Dataset selection does not
+show a command path. Animation's Advanced `e` is the separate Overlay editor,
+not a Dataset source editor.
+
+Without a name, `dashboard --empty` preserves explicit panes and pads to at least
+four with Empty panes (never truncating larger lists); `--columns` / `--spotlight`
+control placement and `--column-weight` / `--row-weight` control weights. It adds
+no clock. With a named preset, `dashboard NAME --empty` replaces every pane,
+including clocks/animations, while preserving the preset's count and other
+configuration in memory. It never rewrites the saved preset. Named launches
+allow only `--demo`, `--lang`, `--empty`, `--ccusage-bin`, `--timezone`, and those
+four topology/weight options as additional overrides.
 
 Use the Pane adjustment controls afterward: period, grouping, runtime-provided filters, Top,
 Other, style, theme, and local Monitor display window are local choices. They

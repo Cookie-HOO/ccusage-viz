@@ -93,14 +93,14 @@ Dashboard Pane 必须显式给出样式，裸 `animate` 无效：
 ccuv dashboard --pane "timeline --period 7d" --pane "animate rain"
 ```
 
-Dashboard preset 不会自动添加动画 Pane；但 Dashboard 的面板选择器可以加入默认 rain 的动画 Pane，
-其快捷调整页会循环当前所有符合条件的 catalog 动画。
+`single`、`wide-clock`、`narrow-clock` 和 `all` 预设包含时钟动画 Pane；
+Dashboard 面板选择器也可加入默认 rain 的动画 Pane，其快捷调整页会循环当前所有符合条件的 catalog 动画。
 
-对于 `monitor` 的 `ranking` 与 `list` 样式，默认启用 `mole-cat` 附件。在高级调整页中，`s`/`S` 会循环
+对于 `monitor` 的 `ranking`、`ranking-dot` 与 `list` 样式，默认启用 `mole-cat` 附件。在高级调整页中，`s`/`S` 会循环
 term-animate 声明的所有效果，最后进入 ccuv 本地的`无`。
-启用后的附件使用 `classic` 动画库主题，独立于 Monitor 图表主题。Monitor 建立可比较的已接受 interval 前，
+启用后的附件使用 `classic` 动画库主题，独立于 Monitor 图表主题。内置 Monitor 建立可比较的已接受 interval 前，
 附件不会显示；之后仅当最近一次**已接受** interval 的总 Token 增量严格大于零时播放。零增量会让支持状态的
-场景显示 idle；基线/重新基线、pending、error 和丢弃的样本都不会推进它。`t`/`T` 调整保存的附件主题。
+场景显示 idle；基线/重新基线、pending、error 和丢弃的样本都不会推进它。Custom Monitor 使用最新已接受的数据源 observation total 判断活动状态，不合成 Token 增量采样对。`t`/`T` 调整保存的附件主题。
 `无`只移除该 Monitor 附件；它不是独立 `animate` 或 Dashboard 动画 Pane 的样式。其他 Monitor 样式不会展示
 或消费这些附件控制。
 
@@ -147,7 +147,7 @@ ccuv chart ranking --dataset example-activity --metric events --label-color band
 
 | 参数 | 可接受值 | 默认值 | 适用范围 | 行为 |
 | --- | --- | --- | --- | --- |
-| `--period PERIOD` | 正整数加 `d`、`mo`、`q` 或 `y`，如 `14d`、`13mo`、`1q` | Timeline/Stack/Ranking：`14d`；Calendar：`365d` | 历史路由 | 以运行 ccuv 的机器本地当天结束的滚动范围。 |
+| `--period PERIOD` | 正整数加 `d`、`w`、`mo`、`q` 或 `y`，如 `14d`、`2w`、`13mo`、`1q`；Ranking 还接受 `all` | Timeline/Stack/Ranking：`14d`；Calendar：`365d` | 历史路由 | 以所选时区的当天结束；`1w`、`1mo`、`1y` 表示截至今天的本周、本月、本年。 |
 | `--since YYYY-MM-DD` | ISO 日期 | 未设置 | 历史路由 | 固定或开放范围的起始日期。 |
 | `--until YYYY-MM-DD` | ISO 日期 | 未设置 | 历史路由 | 固定范围的结束日期；需要 `--since`。 |
 | `--agent VALUE` | 可重复文本 | 无 | 历史路由与 Monitor | 按完整 Agent 值筛选。 |
@@ -155,9 +155,10 @@ ccuv chart ranking --dataset example-activity --metric events --label-color band
 | `--project VALUE` | 可重复文本 | 无 | 历史路由与 Monitor | 按完整安全项目标签筛选。 |
 | `--interval SECONDS` | 有限数字；历史图表至少 `2` | `10` | 历史路由 | 监听时的刷新节奏。 |
 
-所有历史日期和自然日边界都使用运行 ccuv 的主机本地 IANA 时区。`--timezone AREA/LOCATION`
+历史图表日期和自然日边界默认使用运行 ccuv 的主机本地 IANA 时区。`--timezone AREA/LOCATION`
 可覆盖主机默认值，ccuv 会在每个 custom Dataset 请求中显式发送解析后的时区。Dashboard
 Pane 继承 Dashboard 时区，不能单独覆盖；复制的命令会保留 `--timezone`，以复现相同的日期解释。
+原生 Dashboard Header 的时区对齐仍有限制，参阅[已知问题](known-issues.zh-CN.md)。
 
 同一维度重复筛选值表示匹配其中任一个值，不同维度之间同时生效。例如，以下表示
 **Agent A 或 B**，使用**模型 X**，且属于**项目 one 或 two**：
@@ -184,7 +185,9 @@ token，并在完整筛选后项目池的每个 token 前缀树分支中，消�
 
 ### 范围与刷新
 
-`--period` 选择滚动范围。`14d`、`3mo`、`1q`、`1y` 有效；`0d`、`2w`、`month` 无效。
+`--period` 选择相对范围。`14d`、`2w`、`3mo`、`1q`、`1y` 有效；`0d`、`month` 无效。
+`1w`、`1mo`、`1y` 表示截至今天的本周、本月、本年。Ranking 还接受 `all`
+（从 1971-01-01 至今天），`1d` 表示今天。
 若显式 `--since` 没有 `--until`，命令启动时的当天就是结束日期。两个日期同时提供时范围固定；
 相对范围可随本地自然日推进。
 
@@ -202,18 +205,19 @@ token，并在完整筛选后项目池的每个 token 前缀树分支中，消�
 
 ### 密度、样式与分组
 
-- `minimal` 不显示摘要或审计；`compact` 增加当前值与筛选摘要，适合 Pane；`full` 增加比较和已观测指标但不显示审计页脚；`detailed` 增加该页脚，并且是 `chart` 初始 Pane 的默认值。
+- `minimal` 不显示摘要或审计；`compact` 增加当前值与筛选摘要，适合 Pane；`full` 增加比较和已观测指标但不显示审计页脚；`detailed` 增加该页脚，聚焦 Ranking 默认 `full`，其他聚焦图表默认 `detailed`。
 - Timeline 样式为 `linear`、`step`、`no-line`、`points`、`line-points`、`stem`、`area`。
   分组 Timeline（`--by ...`）不能使用 `area`。
 - Calendar 样式为 `relative` 和 `grid`。
 - Stack 样式为 `stacked`、`stacked-pattern`、`grouped`、`grouped-thin`、`normalized`。
-- Ranking 样式为 `bar`、`dot`、`dots`。
-- Monitor 样式为 `bars`、`line`、`step`、`points`、`line-points`、`ranking`、`list`。
-  分组 Monitor 不能使用 `bars`。
+- Ranking 样式为 `bar`、`dot`、`dots`、`list`。
+- Monitor 样式为 `ranking`（默认）、`ranking-dot`、`list`、`line`、`cumulative-bars`。`ranking`、`ranking-dot` 和 `list` 默认启用 Mole Cat 附件动画。
 
-筛选发生在分组和 Top 选择之前。Timeline 和 Monitor 的 `--top` 需要 `--by` 维度，选择分组而
-没有显式 Top 时默认 `3`。Ranking 始终分组（默认 `--by project`），默认 `--top 10`。Top 必须是
-正整数。`--other show|hide` 控制 Timeline 和 Ranking 是否将 Top 以外的分组显示为 **Other**。
+筛选发生在分组和 Top 选择之前。Timeline 接受 `--by composition|agent|model|project`，默认总计；
+Stack 接受相同维度，默认 `composition`。Composition 按 Token 类别拆分，Stack 的 `--cache`
+只适用于 composition。Timeline、Stack 和 Monitor 的 `--top` 需要分组，分组后默认 `3`。
+Ranking 始终分组（默认 `project`），也接受 `composition`，默认 `--top 10`。Top 必须为正整数。
+`--other show|hide` 控制 Timeline、Stack 和 Ranking 的剩余分组是否显示为 **Other**。
 
 ### 项目聚合与项目归因覆盖范围
 
@@ -273,10 +277,10 @@ ccuv chart timeline --period 30d --by model --top 5 --style line-points
 
 | 参数 | 值/默认值 | 含义 |
 | --- | --- | --- |
-| `--by` | `agent`、`model`、`project`；默认总计 | 分组时间序列。 |
+| `--by` | `composition`、`agent`、`model`、`project`；默认总计 | 分组时间序列或 Token 类别。 |
 | `--top` | 正整数；选择 `--by` 后默认 `3` | 显示的分组数量；需要 `--by`。 |
 | `--other` | `show`（默认）、`hide` | 显示/隐藏 Top 选择后的剩余值。 |
-| `--granularity` | `day`（默认）、`month`、`quarter`、`year` | 历史范围的分桶粒度。 |
+| `--granularity` | `day`（默认）、`week`、`month`、`quarter`、`year` | 历史范围的分桶粒度。 |
 | `--weekdays` | `show`（默认）、`hide` | 在适用位置显示/隐藏星期标签。 |
 | `--legend` | `below-title`（默认）、`inside`、`hidden` | 图例位置。 |
 | `--style` | Timeline 样式 | 分组时 `area` 不可用。 |
@@ -302,8 +306,11 @@ ccuv chart stack --period 30d --granularity month --cache split
 
 | 参数 | 值/默认值 | 含义 |
 | --- | --- | --- |
-| `--cache` | `combined`（默认）、`split` | 合并缓存 Token，或分别显示缓存读取和缓存创建。 |
-| `--granularity` | `day`（默认）、`month`、`quarter`、`year` | 历史范围的分桶粒度。 |
+| `--by` | `composition`（默认）、`agent`、`model`、`project` | 选择 Token 构成或分组总量。 |
+| `--top` | 正整数；默认 `3` | 显示的分组数量。 |
+| `--other` | `show`（默认）、`hide` | 显示/隐藏 Top 以外的值。 |
+| `--cache` | `combined`（默认）、`split` | 仅适用于 composition：合并缓存 Token，或分别显示缓存读取和创建。 |
+| `--granularity` | `day`（默认）、`week`、`month`、`quarter`、`year` | 历史范围的分桶粒度。 |
 | `--weekdays` | `show`（默认）、`hide` | 在适用位置显示/隐藏星期标签。 |
 | `--legend` | `below-title`（默认）、`hidden` | 图例可见性。 |
 | `--style` | Stack 样式 | 选择堆叠、分组或归一化渲染。 |
@@ -322,10 +329,10 @@ ccuv chart ranking --period 30d --by project --top 15 --other hide --style dots
 
 | 参数 | 值/默认值 | 含义 |
 | --- | --- | --- |
-| `--by` | `project`（默认）、`agent`、`model` | 排名维度。 |
+| `--by` | `project`（默认）、`agent`、`model`、`composition` | 排名维度。 |
 | `--top` | 正整数；默认 `10` | 排名值数量。 |
 | `--other` | `show`（默认）、`hide` | 显示/隐藏 Top 以外的值。 |
-| `--style` | `dot`（默认）、`bar`、`dots` | 排名呈现方式。 |
+| `--style` | `dot`（默认）、`bar`、`dots`、`list` | 排名呈现方式。 |
 
 ### 监测 `monitor`
 
@@ -355,7 +362,7 @@ Monitor 在本次运行期间从重复累计快照观测吞吐量。第一个被
 | `--by` | `agent`、`model`、`project`；默认总计 | 分组观测吞吐量。 |
 | `--top` | 正整数；选择 `--by` 后默认 `3` | 显示的分组数量；需要 `--by`。 |
 | `--legend` | `below-title`（默认）、`inside`、`hidden`、`values` | 图例模式。 |
-| `--style` | Monitor 样式 | 分组 Monitor 不能使用 `bars`；`list` 包含进程/条目详情。 |
+| `--style` | `ranking`（默认）、`ranking-dot`、`list`、`line`、`cumulative-bars` | 排名/列表展示观测条目详情；`line` 是唯一保留的滚动窗口趋势样式。 |
 
 Monitor 始终连续运行。
 总计模式报告总 Token/分钟。分组 `model` 报告模型吞吐量；分组 Agent 和项目视图使用观测到的
@@ -385,17 +392,20 @@ ccuv dashboard wide --demo medium
 ccuv dashboard narrow --demo large
 ```
 
-`--empty` 会关闭默认 ccusage Pane 组装、Header 工作和 ccusage 数据依赖。解析后的默认网格或显式 `--columns`/`--spotlight` topology 会填入临时 `empty` Pane；它不会添加时钟，时钟预设仍保留原有的第一个时钟 Pane。
+未命名的 `--empty` 关闭默认 ccusage Pane 组装和 Header 工作，保留显式 `--pane` 片段，
+用 `empty` Pane 补齐至至少四个 Pane。拓扑只控制排列，不决定补齐数量；不会添加时钟。
+显式数据 Pane 仍会查询其数据源。具名预设的 `--empty` 会替换全部 Pane（包括时钟），
+保留预设设置且不修改已保存的预设。
 
 ```bash
 ccuv dashboard --empty --columns 2 --spotlight 0 \
   --pane 'empty' \
   --pane 'chart timeline --dataset weread' \
   --pane 'empty' \
-  --pane 'animate --style rain'
+  --pane 'animate rain'
 ```
 
-`empty` Pane 没有 Provider、调度、数据或汇总贡献，但参与布局、焦点、鼠标处理、Tab 导航、插入、删除和复制命令序列化。它显示 `空白子图` 与 `双击选中，然后按 r 选择类型`。显式位置会在复制命令中保留，包括配置 Pane 之间的空 Pane。双击会进入该 Pane 的管理上下文；其中只显示 Dashboard 结构和位置操作，不显示图表专属设置。`r` 打开共用的替换类型选择器，`N` 和 `n` 分别打开前插和后插选择器。固定的一级选择器依次分为 `ccusage`（时间趋势 (Timeline)、活跃日历 (Calendar)、分组构成 (Stack)、累计排名 (Ranking)、监测 (Monitor)）、**自定义**（数据集…）和**其他**（动画、空白）；分组标题不可选。数据集仍是二级流程，会列出本地命令编辑器、已安装的可执行数据集、`浏览官方数据集…` 和 `从 GitHub 安装…`。打开 Datasets 只读取本地状态；打开浏览页时才会获取并验证已签名的官方索引，并显示可通过 Esc 取消的加载提示。当前固定的官方索引 URL 在维护者提交有效且已签名的 `main/catalog/catalog.json` 前会显示不可用；ccuv 不会回退到未签名索引。选择当前平台可用的数据集后，会显示仓库、Release 标签、平台以及明确的原生可执行文件安装确认。从 GitHub 安装只需输入仓库链接（例如 `https://github.com/Cookie-HOO/ccuv-dataset-weread`）或 `Cookie-HOO/ccuv-dataset-weread`；ccuv 自动发现稳定 Release 中唯一匹配平台的归档，并要求 GitHub SHA-256 摘要或受支持的校验和文件才会提供安装确认。不支持当前平台的条目仍会显示但不能安装。选择就绪的已安装数据集后，再选择 Timeline、Stack、Calendar 或 Ranking。只有初始自定义查询成功后，ccuv 才替换原 Pane。`x` 删除空 Pane 后会压缩其余 Pane，不会自动添加占位。
+`empty` Pane 没有 Provider、调度、数据或汇总贡献，但参与布局、焦点、鼠标处理、Tab 导航、插入、删除和复制命令序列化。它显示 `空白子图` 与 `双击选中，然后按 r 选择类型`。显式位置会在复制命令中保留，包括配置 Pane 之间的空 Pane。双击会进入该 Pane 的管理上下文；其中只显示 Dashboard 结构和位置操作，不显示图表专属设置。`r` 打开共用的替换类型选择器，`N` 和 `n` 分别打开前插和后插选择器。固定的一级选择器依次分为 `ccusage`（时间趋势 (Timeline)、活跃日历 (Calendar)、分组构成 (Stack)、累计排名 (Ranking)、监测 (Monitor)）、**自定义**（数据集…）和**其他**（动画、空白）；分组标题不可选。数据集仍是二级流程，会列出本地命令编辑器、已安装的可执行数据集、`浏览官方数据集…` 和 `从 GitHub 安装…`。打开 Datasets 只读取本地状态；打开浏览页时才会获取并验证已签名的官方索引，并显示可通过 Esc 取消的加载提示。当前固定的官方索引 URL 在维护者提交有效且已签名的 `main/catalog/catalog.json` 前会显示不可用；ccuv 不会回退到未签名索引。选择当前平台可用的数据集后，会显示仓库、Release 标签、平台以及明确的原生可执行文件安装确认。从 GitHub 安装只需输入仓库链接（例如 `https://github.com/Cookie-HOO/ccuv-dataset-weread`）或 `Cookie-HOO/ccuv-dataset-weread`；ccuv 自动发现稳定 Release 中唯一匹配平台的归档，并要求 GitHub SHA-256 摘要或受支持的校验和文件才会提供安装确认。不支持当前平台的条目仍会显示但不能安装。选择就绪的已安装数据集后，再选择 Timeline、Stack、Calendar 或 Ranking。完成合法选择后，ccuv 立即安装新 Pane 并启动查询；失败会显示在新 Pane 内，不会恢复已替换的 Pane。`x` 删除空 Pane 后会压缩其余 Pane，不会自动添加占位。
 
 ### 预设
 
@@ -403,15 +413,17 @@ ccuv dashboard --empty --columns 2 --spotlight 0 \
 | --- | --- | --- | --- |
 | `single` | 仅模拟时钟，无文字叠层和 Dashboard 边框 | `1 / 0` | `minimal` |
 | `wide` | Timeline、Stack、Ranking、按模型分组的 Monitor | `2 / 0` | `framed` |
-| `wide-clock` | 数字时钟，然后是标准 wide Pane | `2 / 1`，紧凑首行 | `framed` |
+| `wide-clock` | 带时间状态叠层的数字时钟、14 天 Timeline、项目 Ranking、Monitor 累计柱、Monitor 排名 | `2 / 1` | `split` |
 | `narrow` | 14 天 Timeline、项目 Ranking、模型 Monitor | `1 / 0` | `framed` |
-| `narrow-clock` | 数字时钟，然后是 narrow Pane | `1 / 0`，短首行 | `framed` |
-| `all` | 两个 Timeline、Calendar、Ranking、两个 Stack 与四个 Monitor 变体 | `2 / 0` | `split` |
+| `narrow-clock` | 与 `wide-clock` 相同的时钟和四个图表 Pane，单列排列，行权重为 `1:9:5:5:5` | `1 / 0` | `split` |
+| `all` | 完整的 `narrow-clock` 组合，以及额外 Timeline、Calendar、Ranking、Stack、Monitor 示例 | `2 / 0` | `split` |
 
-默认 `wide` Pane 使用 `compact` 密度，并刻意采用不同图表主题/样式。`single`、`wide-clock` 与 `narrow-clock`
+`wide` 预设显式将全部 Pane 设为 `compact` 密度，并刻意采用不同图表主题/样式；通用 Ranking Pane 默认值则为 `full`。`all` 是完整样式画廊：可以删除、替换或重排其中 Pane，再形成自己的 Dashboard。`single`、`wide-clock` 与 `narrow-clock`
 是时钟预设：它们的时钟都是完整的动画 Pane，而不是 Dashboard Header；`single` 使用模拟时钟，`wide-clock` 与 `narrow-clock` 使用数字时钟。
 
-内置预设是完整启动模板；拓扑可通过 `--columns` 和 `--spotlight` 独立覆盖。
+内置预设是完整启动模板；具名内置或用户预设只允许 `--demo`、`--lang`、`--empty`、
+`--ccusage-bin`、`--timezone`、`--columns`、`--spotlight` 及重复的 `--column-weight` / `--row-weight`
+覆盖，不允许 `--pane` 或其他配置覆盖。拓扑可独立调整。
 
 ### 构造自定义 Dashboard
 
@@ -427,7 +439,7 @@ ccuv dashboard \
 
 前 N 个聚焦 Pane 各占一整行，其余 Pane 按列数从左到右排列。
 
-自定义 Pane 若未在片段中显式提供 `--density`，则默认 `compact` 密度。已安装的 WeRead Dataset 不需要二进制路径或固定日期：
+若片段未显式提供 `--density`，Ranking Pane（内置或 Dataset）默认 `full`，其他图表 Pane 默认 `compact`。已安装的 WeRead Dataset 不需要二进制路径或固定日期：
 
 ```bash
 ccuv dashboard --empty --columns 1 --spotlight 0 \
@@ -445,12 +457,12 @@ ccuv dashboard --empty --columns 1 --spotlight 0 \
 | `--theme THEME` | `classic` | Dashboard 外壳主题，区别于每个 Pane 的图表主题。 |
 | `--columns C` | 正整数，由预设/默认值提供 | 普通区域每行 Pane 数。 |
 | `--spotlight N` | `0..Pane 数`，由预设/默认值提供 | 顶部全宽聚焦 Pane 数。 |
-| `--column-weight WEIGHT` | 重复正整数 | 隐藏的仅启动时高级逻辑列份额；数量必须匹配布局列数。 |
-| `--row-weight WEIGHT` | 重复正整数 | 隐藏的仅启动时高级逻辑行份额；数量必须匹配布局行数。 |
+| `--column-weight WEIGHT` | 重复正整数 | 隐藏的高级逻辑列份额；数量必须匹配布局列数，具名预设也支持。 |
+| `--row-weight WEIGHT` | 重复正整数 | 隐藏的高级逻辑行份额；数量必须匹配布局行数，具名预设也支持。 |
 | `--refresh-interval SECONDS` | `15`；预设可能提供自己的默认值 | Dashboard 全局历史刷新节奏；最小 `1`。 |
 | `--sampling-interval SECONDS` | `15`；预设可能提供自己的默认值 | Dashboard 全局 Monitor 采样节奏；最小 `1`。 |
 | `--header-style STYLE` | `hidden`、`compact`、`banner`、`panel`；默认 `panel` | Dashboard Header 呈现。 |
-| `--header-summary SUMMARY` | `day`、`month`、`quarter`、`year`、`none`；默认 `day` | Header 汇总周期。 |
+| `--header-summary SUMMARY` | `day`、`week`、`month`、`quarter`、`year`、`none`；默认 `day` | Header 汇总周期。 |
 | `--header-interval SECONDS` | `60` | Header 刷新节奏；最小 `1`。 |
 | `--style STYLE` | `minimal`、`split`、`framed`、`accent`；没有预设时默认 `split` | Dashboard 外壳/边框样式，不是图表样式。 |
 
@@ -462,18 +474,23 @@ ccuv dashboard --empty --columns 1 --spotlight 0 \
 Dashboard Host 负责布局、外壳主题/样式、Header、输入循环和节奏。Pane 负责图表选择、范围/窗口、
 分组、Top/Other、筛选、图表主题/样式/密度，以及图表专属配置。
 
-Pane 片段可以包含图表命令（`timeline`、`calendar`、`stack`、`ranking` 或 `monitor`，可选 `chart` 前缀）、具有显式样式的 `animate`，或 `empty`。Dataset Pane 必须提供 `--dataset`：不提供 `--command` 时使用已安装 Dataset，提供 `--command` 时使用任意命令；命令文本以 `shlex.split` 转为 argv，不经 shell 执行。历史 Dataset Pane 仍兼容旧 `custom` 前缀，但它不是当前推荐写法，也不支持 Monitor。Dashboard 预设仍是仅统计 token 消耗的启动模板，不会变成 Dataset 预设。所有片段均不得包含如下 Host/生命周期参数：
+内置 Pane 片段直接以 `timeline`、`calendar`、`stack`、`ranking` 或 `monitor` 开头，不能加 `chart` 前缀；
+其他形式为 `animate EFFECT` 或 `empty`。Dataset Pane 使用 `chart KIND --dataset ID`：不提供 `--command`
+时使用已安装 Dataset，提供时使用任意命令；命令文本以 `shlex.split` 转为 argv，不经 shell 执行。
+旧 `custom` 前缀仍兼容 Dataset Pane（包括 Monitor），但不是当前推荐写法。
+Dashboard 内置预设仍是 Token 消耗的启动模板。所有片段均不得包含如下 Host/生命周期参数：
 
 ```text
---interval --watch --ascii --demo --lang
---ccusage-bin --query-timeout --pane --grid --refresh-interval
+--interval --ascii --demo --lang --timezone
+--ccusage-bin --query-timeout --pane --columns --spotlight --refresh-interval
 --sampling-interval --header-style --header-summary --header-interval
 --help --version -h
 ```
 
 Dashboard Header 刻意运行未筛选、全 Agent 的聚合查询；它不会变成当前 Pane 筛选结果的汇总。
 同样，Dashboard `--style` 控制外壳，Pane `--style` 控制图表。Dashboard 的采样节奏属于 Host，
-因此 Monitor Pane 调整不会提供独立 Monitor 的 `i` 间隔控制。
+因此 Monitor Pane（包括聚焦 `chart monitor`）没有运行时 `i` 间隔控制。
+`--grid`、`--layout` 和 `--watch` 已移除，不是有效的 Host 参数。
 
 <!-- guide:interactive-controls -->
 
@@ -493,7 +510,7 @@ Dashboard Header 刻意运行未筛选、全 Agent 的聚合查询；它不会�
 | `h` | 在图表视图打开上下文帮助。 |
 | `e` | 非图表文字视图中跳到末行。 |
 | `Up` / `Down` | 非图表文字视图中逐渲染行滚动。 |
-| `v` / `V` | 正向/反向切换图表、紧凑命令、完整命令、Markdown 表格和 JSON。 |
+| `v` / `V` | 按 `m` 进入 Pane 调整后，切换图表、紧凑命令、完整命令、Markdown 表格和 JSON；普通 Dashboard 浏览模式只切换图表/完整命令。 |
 | `y` | 从非图表文本视图复制当前命令/数据。 |
 | `m` | 仅在图表视图打开调整。 |
 | `s` / `d` / `l` | 在支持的调整器中分别控制样式/密度/图例。 |
@@ -515,13 +532,14 @@ Header 呈现；`L` 打开自定义诊断或动画历史。即使位于 Advanced
 
 历史图表的 `p/P` 在共享序列 `7d → 14d → 30d → 90d → 180d → 365d → 1w → 1mo → 1y`
 中前进/后退，到达端点时循环。`1w`、`1mo`、`1y` 分别表示截至今天的本周、本月和本年。
-这套序列适用于所有历史 token 图表和 Dataset 图表，而不取决于当前粒度。固定的显式日期范围不受影响。
+这套序列适用于历史 token 图表和 Dataset 图表，而不取决于当前粒度；Ranking 在 `7d` 前增加 `1d`，
+在 `1y` 后增加 `all`。固定的显式日期范围不受影响。
 
 ### 历史图表调整流程
 
 Timeline、Calendar、Stack 和 Ranking 在图表视图按 `m` 打开调整器。调整器会预览修改；`a` 在
-**Quick** 和 **Advanced** 页之间切换；`Enter`/换行提交当前候选配置；`Esc` 取消调整器。
-仅视觉修改会立即更新预览；影响数据的修改会在提交后的配置刷新中使用。
+**Quick** 和 **Advanced** 页之间切换；`Enter`/换行与 `Esc` 都保留已生效设置并离开调整，只有子级草稿具有提交/取消语义。
+纯视觉修改立即重绘；影响数据的修改也立即生效，并安排匹配的配置刷新。
 
 调整模式在连续 **3 分钟**内没有键盘或鼠标交互时会自动结束。按 Enter、`Esc` 或发生该超时后，会回到普通 Dashboard 浏览模式，并将 Dashboard 主体和所有 Pane 都恢复为图表视图。已在调整器中生效的修改保留其正常关闭语义；打开的筛选草稿会像按 `Esc` 一样丢弃。Dashboard 的布局和 Pane 类型子选择器同样会取消并返回浏览模式。
 
@@ -529,14 +547,17 @@ Timeline、Calendar、Stack 和 Ranking 在图表视图按 `m` 打开调整器�
 | --- | --- | --- |
 | Timeline | `p/P` 范围；`g/G` 粒度；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式 | `f` 筛选；`o` Other；`l` 图例；`k` 星期标签 |
 | Calendar | `p/P` 范围；`d` 密度；`t/T` 主题；`s/S` 样式 | `f` 筛选 |
-| Stack | `p/P` 范围；`g/G` 粒度；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式 | `f` 筛选；`o` Other；`c` 缓存模式；`l` 图例；`k` 星期标签 |
+| Stack | `p/P` 范围；`g/G` 粒度；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式 | `f` 筛选；`o` Other；`l` 图例；`k` 星期标签 |
 | Ranking | `p/P` 范围；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式 | `f` 筛选；`o` Other；`%` 占比；`C` 标签颜色；`l` 分段图例 |
-| Monitor | 时间线样式：`w` 窗口；`i` 采样间隔；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式。`cumulative-bars`：`w` 今天/昨天；`g` 每小时/30 分钟；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式。ranking/list 不显示 `w`。 | `f` 筛选；`l` 图例 |
+| Monitor | `line`：`w` 窗口；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式。`cumulative-bars`：`w` 今天/昨天；`g` 每小时/30 分钟；`b/B` 分组；`+/-` Top；`d` 密度；`t/T` 主题；`s/S` 样式。ranking/ranking-dot/list 不显示 `w`。 | `f` 筛选；`l` 图例 |
 
 `p` 向前、`P` 向后遍历共享历史序列
 `7d → 14d → 30d → 90d → 180d → 365d → 1w → 1mo → 1y`。`1w`、`1mo`、`1y`
-分别是截至今天的本周、本月和本年。两个方向都会循环，且都不会修改固定的显式日期范围。
+分别是截至今天的本周、本月和本年。Ranking 还循环 `1d` 与 `all`。
+两个方向都会循环，且都不会修改固定的显式日期范围。
 分组/样式变化会维持兼容样式；例如 Timeline 改为分组时，`area` 会替换为兼容样式。
+
+Stack 缓存模式只在启动时通过 `--cache combined`（默认）或 `--cache split` 指定，不提供缓存切换快捷键；即使正在调整 Stack Pane，`c` 仍是全局显示/隐藏控制栏。
 
 ### 候选数据查询期间的显示
 
@@ -550,7 +571,7 @@ Dashboard 标题或其他 Pane。已接受配置的普通后台刷新可以显�
 | Timeline/Stack 粒度 | 立即重投影已接受的日记录。若只缺显示范围外的比较覆盖，图和当前值保持可见；仅比较值显示 `??`，并显示 `查询中`。 |
 | 历史图表视觉控制 | 立即重绘或重投影已接受事实；不显示 `查询中`。 |
 | Monitor 分组或筛选 | Pane 进入安全的空采样视图并显示 `查询中`；不会把此前观测值重新标记为候选分组/筛选的结果。 |
-| Monitor 窗口、Top、间隔、分布日期/粒度或视觉控制 | 立即重投影或重绘保留的观测值；不显示 `查询中`。 |
+| Monitor 窗口、Top、分布日期/粒度或视觉控制 | 立即重投影或重绘保留的观测值；不显示 `查询中`。 |
 
 因此，`??` 表示该显示事实尚未针对当前候选配置验证。当匹配结果被接受后，标记和未知值会一起消失。
 若补充 comparison 查询失败，会保留已有失败提示和 `??`，但不再标记为 `查询中`。
@@ -575,11 +596,12 @@ Advanced 页的 `f` 编辑器会先起草筛选，再提交：
 
 | 页面 | 控制 |
 | --- | --- |
-| Quick | 时间线样式：`w` 窗口与 `i` 采样间隔；`cumulative-bars`：`w` 今天/昨天、`g` 每小时/30 分钟与 `i` 采样间隔；ranking/list 不显示 `w`；所有适用样式保留 `b/B` 分组、`+/-` Top、`d` 密度、`t/T` 主题和 `s/S` 样式 |
+| Quick | `line`：`w` 窗口；`cumulative-bars`：`w` 今天/昨天、`g` 每小时/30 分钟；ranking/ranking-dot/list 不显示 `w`；所有适用样式保留 `b/B` 分组、`+/-` Top、`d` 密度、`t/T` 主题和 `s/S` 样式 |
 | Advanced | `f` 筛选；`l` 图例 |
 
-分组和筛选需要新的匹配观测基线；窗口变化会立即重投影保留的观测值。间隔变化时，Monitor 会重建
-调度器。仅外观修改不会假装重建此前的观测历史。
+分组和筛选需要新的匹配观测基线；窗口变化会立即重投影保留的观测值。
+采样属于 Host，聚焦 `chart monitor` 也没有运行时 `i`。启动时用 `--interval`（聚焦图表）
+或 `--sampling-interval`（Dashboard）配置节奏。仅外观修改不会假装重建此前的观测历史。
 
 ### Dashboard 控制
 
@@ -601,11 +623,11 @@ Dashboard 有独立的导航和归属规则。浏览模式中：
 
 调整 Pane 时，`v` 向前、`V` 向后切换视图。内置和自定义 Dataset Pane 都在图表、紧凑命令、完整命令、数据表和 JSON 间循环；自定义数据导出表示 ccuv 当前本地投影的数据，而不是 Dataset 进程的原始响应。非图表 Pane 文字视图中，`Up`/`Down` 逐行滚动，`h` 跳到首行，`e`
 跳到末行；Pane 通知保持固定。始终显示的控制栏只保留阅读、复制和视图切换操作，且仅在文字溢出时提示滚动；`r` 在此无操作，显示文字时不提供图表 Quick/Advanced 控制和 Dashboard Pane 管理。按 Enter、`Esc` 或发生无操作超时会结束调整，并将所有 Pane 恢复为图表视图。图表视图中，`r` 替换；`N` 在前插入；`n` 在后插入；当 Pane 多于一个时 `x`
-删除；`[`/`]` 重排；`Tab` 切到下一个 Pane。`{`/`}` 调整逻辑列份额；`_`/`=` 调整逻辑行份额。
+删除；`[`/`]` 重排；`Tab` 切到下一个 Pane。`{`/`}` 调整逻辑列份额；`J`/`K` 调整逻辑行份额。
 聚焦 Pane 的快捷键使用上面的历史/Monitor 图表控制；但 Monitor 没有 `i`，因为采样属于 Dashboard Host。全局 Dashboard 调整中，`t/T` 调整外壳主题，`s/S` 调整外壳样式，`H` 调整 Header
-样式，`p/P` 调整 Header 汇总范围，`z` 调整布局。按 `z` 会打开布局选择器：使用 `j`/`k` 或方向键选择
-兼容布局，按 `Enter` 应用，按 `Esc` 取消。无法容纳当前 Pane 数量的固定容量布局仍会列出并标为不可用，
-导航会跳过这些选项。
+样式，`p/P` 调整 Header 汇总范围（包括 week），`z` 调整拓扑。按 `z` 打开事务式列数/聚焦数编辑器：
+上下方向键或 `j`/`k` 选择字段，左右方向键或 `-`/`+` 调整数值，Enter 整体提交，Escape 取消。
+实时预览在提交前不会修改已接受状态。
 
 <!-- guide:troubleshooting -->
 
@@ -616,12 +638,12 @@ Dashboard 有独立的导航和归属规则。浏览模式中：
 | 实时查询找不到 `ccusage` | 安装 `ccusage`、将其放入 `PATH`，或传入 `--ccusage-bin`。无需它即可用 `--demo` 探索。 |
 | 图表过小或被截断 | 放大终端、降低密度，或使用更窄的 Dashboard 预设/布局。渲染器会执行最小可用尺寸约束。 |
 | 分组 Timeline 拒绝 `area` | 改用其他 Timeline 样式，或取消分组。 |
-| 分组 Monitor 拒绝 `bars` | 改用线形/排名/列表 Monitor 样式，或取消分组。 |
+| 已保存的 Monitor 使用已移除的 `bars`、`step`、`points` 或 `line-points` 样式 | 改用 `ranking`、`ranking-dot`、`list`、`line` 或 `cumulative-bars`；移除样式会直接报错，不会静默替换。 |
 | `--top` 被拒绝 | 使用正值，并在需要处提供分组维度。 |
 | `--ascii` 与主题冲突 | 省略显式 `--theme`；Dashboard 中也要省略显式 Pane 主题。 |
-| Dashboard 命令被拒绝 | 使用预设，或至少提供一个带引号的 `--pane`；不要将预设和 `--grid` 混用，也不要将 `--layout` 与预设/网格混用。 |
+| Dashboard 命令被拒绝 | 使用预设、带引号的 `--pane` 或 `--empty`。具名预设拒绝 `--pane` 及不支持的覆盖；使用 `--columns` / `--spotlight`，不要使用已移除的 `--grid` / `--layout`。 |
 | Pane 片段被拒绝 | 将 Host/生命周期参数放在 Dashboard 层；片段只能描述受支持图表、`empty`、动画或自定义数据源。 |
-| 自定义命令失败或返回无效协议数据 | 检查 `L` Logs。会保留上一次有效的自定义渲染；JSON 契约详见[自定义命令协议](custom-command-protocol.zh-CN.md)。 |
+| 自定义命令失败或返回无效协议数据 | 检查 `L` Logs。同查询刷新可保留已接受事实，替换查询失败会隐藏不兼容事实；关联 Metric 切换具有独立回退语义。详见[自定义命令协议](custom-command-protocol.zh-CN.md)。 |
 | Monitor 没有显示旧吞吐历史 | 这是预期行为：它只观测当前进程采集到的快照。 |
 | 退出后运行时调整消失 | 这是预期行为：调整仅属于会话；如需复用，请自行保存复制出的命令。 |
 
@@ -631,7 +653,7 @@ Dashboard 有独立的导航和归属规则。浏览模式中：
 `ccuv --lang zh dashboard --help`。常规帮助刻意省略高级 `--query-timeout` 和 Dashboard 权重参数；本文记录它们以明确约束。
 
 
-## 灵活的 Dashboard 拓扑（0.3.5）
+## 灵活的 Dashboard 拓扑（0.4.2）
 
 Dashboard 预设（`single`、`wide`、`wide-clock`、`narrow`、`narrow-clock`、`all`）是完整的启动配置；空间布局独立使用两个整数：
 
@@ -641,4 +663,4 @@ ccuv dashboard wide --columns 3 --spotlight 2
 
 前 `--spotlight N` 个 Pane 从上到下各占一整行，其余 Pane 从左到右按 `--columns C` 列排列。可重复传入 `--column-weight` 与 `--row-weight` 以精确复现比例。全局调整模式按 `z` 进入布局编辑器：上下方向键或 `j`/`k` 选择字段，左右方向键或 `-`/`+` 调整数值，Enter 提交，Escape 取消；提交前实时预览不会修改已接受状态。选中 Pane 后，`{`/`}` 调整所在列宽，`J`/`K` 调整所在行高。
 
-不再支持 `--grid`、`--layout`、`spotlight-wide`、`spotlight-wide2`。保存的 Dashboard 预设使用 `ccuv.dashboard-presets/v2`，不会迁移 v1。`dashboard --empty` 固定创建四个临时空 Pane，拓扑参数只控制排列。
+不再支持 `--grid`、`--layout`、`spotlight-wide`、`spotlight-wide2`。保存的 Dashboard 预设使用 `ccuv.dashboard-presets/v2`，不会迁移 v1。未命名的 `dashboard --empty` 保留显式片段并用临时空 Pane 补齐至至少四个，拓扑只控制排列；具名 `--empty` 替换所有预设 Pane，包括时钟。

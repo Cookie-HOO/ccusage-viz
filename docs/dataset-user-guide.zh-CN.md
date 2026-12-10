@@ -55,7 +55,7 @@ ccuv dataset list
 | 选择 | `j` / `k` 或方向键 | 移动当前注册项。 |
 | 详情 | Enter | 查看 Metric、支持图、环境变量、来源、版本；Enter/Esc 返回。 |
 | 添加 | `+` | 选择官方、GitHub 或本地命令。 |
-| 刷新 | `r` | 对每一个启用的 Dataset 重跑 Probe、更新安全元数据，并检查官方/GitHub 受管理 Dataset 的新 Release；完成提示会报告不可用和可升级数量。Dashboard 在选择器中选中 Dataset 后、进入 Metric/chart kind 选择前也会重新 Probe。 |
+| 刷新 | `r` | 对每一个启用的 Dataset 重跑 Probe、更新安全元数据，并检查官方/GitHub 受管理 Dataset 的新 Release；完成提示会报告不可用和可升级数量。Dashboard 选择器使用已注册的成功 Probe 快照，不阻塞等待新 Probe；Custom Monitor 仍会在采样前执行新的 runtime Probe。 |
 | 启用/禁用 | `d` | 切换当前项能否用于 Dashboard 和刷新。 |
 | 删除 | `x` | 确认后删除。本地只删除 ccuv 注册；官方/GitHub 还删除受管理安装文件。 |
 | 升级当前 | `u` | 当前选中 Dataset 已检测到新 Release 时，确认并只升级这一项。 |
@@ -88,11 +88,11 @@ Custom Timeline 与 Stack 的纵轴遵循 Ranking 相同的 Metric 格式策略�
 
 当 Dataset 声明 Metric Group 时，交互式 Dataset 选择器会显示本地化的 Group 标题，并把成员 Metric 缩进到标题下；空 Group 不显示。未加入 Group 的 Metric 仍在所有 Group 后平铺显示。未声明 Group 的 Dataset 保持原有平铺选择器。窄选择器中向上导航会先显示被裁掉的组标题，再让选择回绕，以保留当前 Metric 的上下文。
 
-在已选中的 Custom 图 Pane 内，`m` 和 `M` 会在当前 Group 中支持当前图表类型的 Metric 间前后循环。ccuv 会保留当前查询选择；如果下一个 Metric 的声明 capability 不接受当前 period、group 或 granularity，则保持当前 Metric 并显示短暂警告。成功切换后替换已选 Metric；目标请求失败时保持此前的图或 Monitor 选中。
+在已选中的 Custom 图 Pane 内，`m` 和 `M` 会在当前 Group 中支持当前图表类型的 Metric 间前后循环。ccuv 会保留兼容查询选择，而不是盲目应用全部目标启动默认值；按目标 capability 规范化分区/分组，并可针对目标报告的不支持周期、分区、分组、非 Ranking 粒度、filter 或 Top 使用目标 defaults/capability 重试。仅目标响应成功后提交切换；等待期间仍选中已接受 Metric 并保留事实，最终失败会回滚到此前图或 Monitor 并显示错误。
 
 Custom 历史 Pane 的 `p` / `P` 只会在所选 Metric 与图表类型非空、有序的 `periods` 声明中循环。省略 `periods` 时，ccuv 使用通用周期序列，Dataset 可在运行时拒绝请求。准确的声明可以避免用户进入已知不支持的周期。如果同一图表的不同 grouping 受不同源端限制，Dataset 必须声明所有已公开 grouping 都有效的周期交集，或把它们建模为独立 capability。
 
-Dataset 可建议初始 period、group、Top N、Other、style、theme 和 Monitor 本地显示范围，但只是建议。显式参数优先：
+Dataset 可建议初始 period、group、Top N、Other、style、theme、Ranking 标签颜色模式和 Monitor 本地显示范围，但只是建议。显式参数优先：
 
 ```bash
 ccuv chart timeline --dataset example-activity --metric events \
@@ -100,7 +100,7 @@ ccuv chart timeline --dataset example-activity --metric events \
   --style points --theme classic
 ```
 
-Custom Dataset 使用 `--group-by`，不是内置图的 `--by`；只有 Dataset 已返回对应运行时 option 时才可使用可重复的 `--filter ID=OPTION`。带 `--dataset` 时不能同时用内置 `--agent`、`--model`、`--project`、`--cache`。无效 Dataset default 只会忽略对应字段，不会阻止图表打开。
+Custom Dataset 使用 `--group-by`，不是内置图的 `--by`；只有 Dataset 已返回对应运行时 option 时才可使用可重复的 `--filter ID=OPTION`。带 `--dataset` 时不能同时用内置 `--agent`、`--model`、`--project`、`--cache`。无效 Dataset default 只会忽略对应字段，不会阻止图表打开。同一查询刷新失败可保留已接受图并显示错误；查询变更会立即显示候选标题/范围和“查询中”状态，不显示旧事实，失败后只保留候选/错误。关联 Metric 切换是独立事务，最终失败会回滚。
 
 ### Ranking 标签颜色与 V2 分段（ccuv 0.4.1+）
 
@@ -120,10 +120,14 @@ ccuv chart ranking --dataset example-activity --metric events \
 ### 交互方式
 
 1. 用 `ccuv dashboard --empty` 启动干净布局，或打开普通 Dashboard。
-2. 聚焦 Empty Pane，按 `r`（或双击）选择类型。
+2. 双击 Empty Pane 选中，再按 `r` 选择类型。
 3. 选择 **Dataset**，选一个可使用的注册项；多 Metric 时选 Metric。声明了 Metric Group 时，Metric 会缩进显示在对应 Group 标题下。
 4. 从该 Metric 支持的 chart kinds 中选一种。
-5. ccuv 重新 Probe、应用有效首屏建议、再查询 Pane。配置或源端错误会显示在 Pane，不会用零覆盖数据。
+5. ccuv 使用已注册 Probe 快照完成选择、应用有效首屏建议、再查询 Pane；Custom Monitor 会先执行新的 runtime Probe。配置或源端错误会显示在 Pane，不会用零覆盖数据。
+
+`r` 也可通过同一选择器替换已有 Pane。选择 **Local command** 会打开高级 Dataset ID/命令表单；Dataset 选择不会显示命令路径。动画 Advanced 页的 `e` 是独立的 Overlay 编辑器，不是 Dataset 数据源编辑器。
+
+无名称的 `dashboard --empty` 保留显式 Pane，再补入 Empty Pane 直到至少四个（更多时不截断）；`--columns` / `--spotlight` 控制位置，`--column-weight` / `--row-weight` 控制权重，不添加时钟。具名 `dashboard NAME --empty` 则替换全部 Pane（包括时钟/动画），在内存中保留预设 Pane 数和其他配置，不改写保存的预设。具名启动仅允许 `--demo`、`--lang`、`--empty`、`--ccusage-bin`、`--timezone` 和上述四个拓扑/权重选项作为附加覆盖。
 
 之后可在 Pane 调整 period、group、Dataset 本次响应提供的 filter、Top、Other、style、theme、Monitor 本地显示范围。这些是当前运行本地状态，不会修改 Dataset 或注册。
 

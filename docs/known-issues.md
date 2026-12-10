@@ -6,6 +6,19 @@ This page tracks known behavior in supported `ccusage-viz` and `ccusage`
 combinations. Update or remove an entry when the relevant upstream behavior
 changes.
 
+## Dashboard Token Header can disagree with the selected timezone
+
+Historical Pane ranges and calendar-day Monitor buckets use the selected timezone.
+The native Dashboard Token Header still resolves some query/summary dates using
+the machine's local timezone. When these timezones fall on different dates, the
+Header and Panes can disagree about today or the current natural period. Custom
+request timezone propagation is separate from this native Header limitation.
+
+This is not fixed by the 0.4.3 year-summary localization repair. Until the Header
+path is unified, use the system timezone for date-aligned comparisons, hide the
+Header summary, or interpret the Header using the machine-local date. Do not
+change source data to compensate for the discrepancy.
+
 ## 🟡 Dashboard unresponsiveness — mitigation implemented, under observation
 
 ### Status and scope
@@ -26,7 +39,7 @@ any sanitized output before restarting, and report the recurrence.
 ### Symptoms and scope
 
 Monitor derives current throughput from compatible pairs of cumulative samples. After
-an initial sample, a pause or resume, a long scheduling or sleep gap, a Monitor scope
+an initial sample, a long scheduling or sleep gap, a Monitor scope
 change, or an invalid or reset interval, the current observation or ranking may
 briefly show no data. A later compatible sample pair can restore the observation.
 

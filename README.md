@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/ccusage-viz.svg)](https://pypi.org/project/ccusage-viz/) [![Python](https://img.shields.io/pypi/pyversions/ccusage-viz.svg)](https://pypi.org/project/ccusage-viz/) [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE) [![CI](https://github.com/Cookie-HOO/ccusage-viz/actions/workflows/ci.yml/badge.svg)](https://github.com/Cookie-HOO/ccusage-viz/actions/workflows/ci.yml)
 
-> **Alpha · 0.3.5** — interfaces may change before 1.0. See the [roadmap](docs/roadmap.md) for current direction.
+> **Alpha · 0.4.3** — interfaces may change before 1.0. See the [roadmap](docs/roadmap.md) for current direction.
 
 `ccusage-viz` is an independent, unofficial terminal visualizer for
 [`ccusage`](https://github.com/ryoppippi/ccusage) token data. It turns
@@ -81,7 +81,8 @@ Historical date boundaries use the local IANA timezone by default. Pass
 `--timezone AREA/LOCATION` to select another calendar context; copied commands
 retain the resolved timezone. ccuv sends that timezone explicitly to every
 custom Dataset request, while a Dataset may return a non-blocking warning if it
-cannot apply the requested timezone.
+cannot apply the requested timezone. Native Dashboard Header timezone alignment has
+limitations; see [known issues](docs/known-issues.md).
 
 > This project is not affiliated with or endorsed by the `ccusage` project or
 > its maintainers.
@@ -99,8 +100,10 @@ remains available to the draft.
 
 > [!TIP]
 > To start without default ccusage panes or requests, use `ccuv dashboard --empty`.
-> It creates four temporary `empty` panes; `--columns` and `--spotlight` control only their
-> topology. Replace the temporary Panes interactively or with explicit `--pane` fragments.
+> It keeps explicit `--pane` fragments and pads the list to at least four Panes with
+> temporary `empty` panes; `--columns` and `--spotlight` control only their topology.
+> Replace temporary Panes interactively. With a named preset, `--empty` replaces every Pane,
+> including clocks.
 
 ```bash
 ccuv dashboard
@@ -111,11 +114,14 @@ ccuv dashboard
 | Preset | Command | Default arrangement | Preview |
 | --- | --- | --- | --- |
 | `single` | `ccuv dashboard single` | A single live analog clock without a text overlay or Dashboard frame. | - |
-| 【Recommended—wide terminal】 `wide-clock` **(default without a preset)** | `ccuv dashboard wide-clock` | Compact digital clock in one full-width spotlight row, followed by two-column data panes. | <img src="docs/assets/readme/dashboard-wide-clock.png" alt="Preview" width="180"> |
-| 【Recommended—sidebar】 `narrow-clock` | `ccuv dashboard narrow-clock` | Digital clock and data panes in one column. | <img src="docs/assets/readme/dashboard-narrow-clock.png" alt="Preview" width="180"> |
+| 【Recommended—wide terminal】 `wide-clock` **(default without a preset)** | `ccuv dashboard wide-clock` | Digital clock with time-state overlay, followed by a 14-day Timeline, project Ranking, cumulative Monitor, and Monitor Ranking in two columns. | <img src="docs/assets/readme/dashboard-wide-clock.png" alt="Preview" width="180"> |
+| 【Recommended—sidebar】 `narrow-clock` | `ccuv dashboard narrow-clock` | The same clock and four chart panes in one column, with `1:9:5:5:5` row weights. | <img src="docs/assets/readme/dashboard-narrow-clock.png" alt="Preview" width="180"> |
 | `wide` | `ccuv dashboard wide` | Balanced two-column data-only overview. | <img src="docs/assets/readme/dashboard-wide.png" alt="Preview" width="180"> |
 | `narrow` | `ccuv dashboard narrow` | Best for a compact, narrow-terminal overview. Vertical focus. | <img src="docs/assets/readme/dashboard-narrow.png" alt="Preview" width="180"> |
-| `all` | `ccuv dashboard all` | Best for comparing many pane types at once. Broad gallery. | <img src="docs/assets/readme/dashboard-all.png" alt="Preview" width="180"> |
+| `all` | `ccuv dashboard all` | A broad gallery containing the complete `narrow-clock` composition plus additional chart examples; remove, replace, or rearrange panes to build your own Dashboard. | <img src="docs/assets/readme/dashboard-all.png" alt="Preview" width="180"> |
+
+> Clock/gallery screenshots are pending recapture for the new defaults; the
+> commands and arrangement descriptions above are authoritative.
 
 ### Flexible Dashboard topology
 
@@ -145,12 +151,13 @@ user preset asks whether to overwrite or cancel.
 
 Preset names must match `^[a-z][a-z0-9-]*$`. A saved name can be launched in a
 fresh terminal with `ccuv dashboard <name>`. A named launch is closed to
-configuration overrides: only `--demo`, `--lang`, `--empty`, and `--ccusage-bin`
-may accompany it. For example:
+most configuration overrides: only `--demo`, `--lang`, `--empty`, `--ccusage-bin`,
+`--timezone`, `--columns`, `--spotlight`, and repeated `--column-weight` / `--row-weight`
+may accompany it; `--pane` is not allowed. For example:
 
 ```bash
 ccuv dashboard weekly-review
-ccuv dashboard weekly-review --demo --lang zh-CN
+ccuv dashboard weekly-review --demo --lang zh
 ccuv dashboard weekly-review --empty
 ccuv dashboard weekly-review --ccusage-bin /opt/bin/ccusage
 ```
@@ -196,15 +203,16 @@ it focused, replace the Pane, or expand it into a multi-Pane Dashboard.
 | Stack `stack` | Stack — cache split | `ccuv chart stack --cache split` | Cache reads versus cache creation over time. | <img src="docs/assets/readme/standalone-stack-cache-split.png" alt="Preview" width="180"> |
 | Ranking `ranking` | Ranking | `ccuv chart ranking --by project` | Projects, models, or agents with the most tokens in a range. | <img src="docs/assets/readme/standalone-ranking.png" alt="Preview" width="180"> |
 | Terminal animations `animate` | Animation gallery | `ccuv animate --gallery` | Provider-free presentation-only animations; optionally specify a style, for example `ccuv animate digital-clock --gallery`. `m` opens local style and theme controls. | <img src="docs/assets/readme/standalone-animation-gallery.gif" alt="Preview" width="180"> |
-| Monitor `monitor` | Trend | `ccuv chart monitor` | Process-local throughput from repeated cumulative snapshots, not reconstructed hourly history. The observation begins after its sampling baseline; Timeline styles mark the invocation start while visible. | <img src="docs/assets/readme/standalone-monitor-throughput.png" alt="Preview" width="180"> |
+| Monitor `monitor` | Ranking | `ccuv chart monitor` | The default observed-window ranking, with the Mole Cat attachment animation enabled. Use `--style line` for the rolling-window trend. | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="Preview" width="180"> |
 | Monitor `monitor` | Cumulative bars | `ccuv chart monitor --style cumulative-bars` | Retained local-day token increments. Press `w` for Today/Yesterday and `g` for hourly/half-hour buckets; unobserved periods remain distinct from observed zero values. | <img src="docs/assets/readme/standalone-monitor-cumulative-bars.png" alt="Preview" width="180"> |
-| Monitor `monitor` | Ranking | `ccuv chart monitor --style ranking --by project` | The selected dimension ranked within its observed window. | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="Preview" width="180"> |
+| Monitor `monitor` | Project ranking | `ccuv chart monitor --by project` | Projects ranked within the observed window. | <img src="docs/assets/readme/standalone-monitor-ranking.png" alt="Preview" width="180"> |
 | Monitor `monitor` | List | `ccuv chart monitor --style list` | Process and item detail alongside the observation. | <img src="docs/assets/readme/standalone-monitor-list.png" alt="Preview" width="180"> |
-| Monitor `monitor` | Animation attachment | In Monitor `ranking` or `list`: press `m`, `a`, then `s` | Animation below ranking/list data, defaulting to Mole Cat; `s`/`S` cycles eligible effects and ccuv-local `none`, while `t`/`T` changes only its theme. It waits for a comparable accepted interval and never causes another usage query. | <img src="docs/assets/readme/standalone-monitor-animation.gif" alt="Preview" width="180"> |
+| Monitor `monitor` | Animation attachment | Default in Monitor `ranking`, `ranking-dot`, or `list`; press `m`, `a`, then `s` to adjust | Animation below ranking/list data, defaulting to Mole Cat; `s`/`S` cycles eligible effects and ccuv-local `none`, while `t`/`T` changes only its theme. It waits for a comparable accepted interval and never causes another usage query. | <img src="docs/assets/readme/standalone-monitor-animation.gif" alt="Preview" width="180"> |
 
 > [!TIP]
 > Project Ranking uses conservative **Name** aggregation by default: an unambiguous
-> Claude–Codex pair becomes one chart project. Press `v` for its data views: they
+> Claude–Codex pair becomes one chart project. Press `m` to enter Pane adjustment,
+> then `v` for its data views: they
 > show the safe source rows before aggregation, and equal non-empty `merge_group`
 > values identify the rows summed into one chart project. Project views use
 > conservative cross-Agent Name aggregation.

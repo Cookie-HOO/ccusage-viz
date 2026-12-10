@@ -94,7 +94,7 @@ Route 选择产品操作并构造启动请求，不执行查询，也不渲染�
 Parse → Compose defaults and Presets → Validate → Resolve startup values → Effective configuration
 ```
 
-这里负责语法、参数冲突、Preset 组合、追加 Pane、Pane 所有权规则、固定日期解析和启动诊断。校验必须在依赖检查、查询、进入备用屏幕或改变终端输入模式之前完成。
+这里负责语法、参数冲突、内置/已保存 Preset 加载、未命名 Pane 组合、Pane 所有权规则、固定日期解析和启动诊断。具名 Preset 只接受用户指南明确列出的上下文/拓扑覆盖，不接受追加 Pane。未命名 `--empty` 将显式片段补足到至少四个 Pane；具名 `--empty` 保留声明式配置，但将全部 Pane（包括时钟）替换为空白。校验必须在依赖检查、查询、进入备用屏幕或改变终端输入模式之前完成。
 
 #### 逻辑查询规划
 
@@ -154,11 +154,11 @@ Plotext 使用进程级全局状态，因此其渲染位于串行 adapter 之后
 
 ### 呈现与 Scope 契约
 
-图表呈现按顺序包含四种 Density：`minimal`、`compact`、`full`、`detailed`。`chart` 命令可配置初始 Pane density；每个新建 Dashboard Pane 显式使用 `compact`。Density 属于 Pane 携带的图表配置；Dashboard 不存在全局图表 Density，修改 Dashboard Theme、Style、Header、Summary 或 Layout 也不会改写 Pane 拥有的 Density、Theme、Style、Filters 或分析设置。Density 变化只递增 render revision，不改变 data Generation 或 scheduler 基线。
+图表呈现按顺序包含四种 Density：`minimal`、`compact`、`full`、`detailed`。`chart` 命令可配置初始 Pane density；新插入 Pane 与 Pane 片段默认将 Ranking 设为 `full`，其他图表类型设为 `compact`。内置预设可以显式指定其他密度。Density 属于 Pane 携带的图表配置；Dashboard 不存在全局图表 Density，修改 Dashboard Theme、Style、Header、Summary 或 Layout 也不会改写 Pane 拥有的 Density、Theme、Style、Filters 或分析设置。Density 变化只递增 render revision，不改变 data Generation 或 scheduler 基线。
 
 `minimal` 保留身份、图表和紧凑实时状态，不显示摘要或审计；`compact` 增加当前筛选 Scope 总量和有效 Filter 维度数，不显示比较或审计；`full` 增加适用的周期比较和已观测指标，但不显示被动运行审计页脚；`detailed` 在相同完整内容之外增加 Host 提供的运行审计。Controls 与影响正确理解的 Notice 不依赖 Density。Dashboard 在解析每个 Pane 自身几何后，为其格式化有界局部 Notice 区；Notice 不做全局聚合或去重，也不能占用其他 Pane 的行。
 
-基于运行 ccuv 的机器本地自然日的时间范围，以及 Agent/Model/Project Filters 共同定义一个图表 Summary Scope。筛选先于 Summary 计算；By、Top、Other 是后续投影，不改变 Summary 总量或比较值。Ranking 在隐藏 Other 时把 `Top N · 占总量 X%` 元数据放入标题；显示 Other 时图表覆盖完整筛选 Scope，因此省略占比。Dashboard Header Summary 是拥有未筛选数据与 Coverage 的独立 owner，不是 Pane 状态投影。
+按选定时区（省略时使用系统时区）解析的时间范围，以及 Agent/Model/Project Filters 共同定义一个内置图表 Summary Scope。原生 Dashboard Header 仍有独立的机器本地日期路径，详见[时区限制](known-issues.zh-CN.md#dashboard-token-header-可能与选定时区不一致)。筛选先于 Summary 计算；By、Top、Other 是后续投影，不改变 Summary 总量或比较值。Ranking 在隐藏 Other 时把 `Top N · 占总量 X%` 元数据放入标题；显示 Other 时图表覆盖完整筛选 Scope，因此省略占比。Dashboard Header Summary 是拥有未筛选数据与 Coverage 的独立 owner，不是 Pane 状态投影。
 
 固定范围——包括启动时解析结束日期的单独 Since——会保留两个解析后的边界，且不推断范围外的比较 Coverage。对于滚动范围，Historical Component 拥有已接受事实、比较 Coverage、缺失区间、补充请求 pending/error 状态和同 generation 合并。持续 Host 先把适用但未覆盖的比较渲染为 `??`，再只调度缺失区间；相邻缺口可以合并，彼此分离的基线保持独立物理请求。成功但为空的已覆盖区间是数值零。补充请求失败时保留 `??` 并添加局部 Notice。聚焦历史图表通过 Dashboard 生命周期持续刷新。
 
@@ -255,14 +255,20 @@ Animation 是独立资源类型，不是 Chart 变体，也不是所有图表默
 裁剪和清理，而具名主题仍由动画库负责。它只向声明支持状态的效果传递 active/idle。动画 Pane 不拥有 Provider、
 查询运行时、scheduler 或 lifecycle operation。
 
-Monitor 附件只属于其所在的 Monitor Pane 或独立 Monitor Host；ranking/list 视图默认启用 `mole-cat`，时序视图默认关闭。用户可在 ranking/list 视图的高级
-控制中切换或关闭；已有可比较的已接受 interval 后它才渲染，并用 ccuv 已接受的 Token 增量为声明支持状态的效果决定
-active 或 idle。附件 deadline 只重绘当前 Frame，绝不会发起查询。启用的附件使用 `classic` 主题；高级控制会循环
+Monitor 附件只属于其所在的 Monitor Pane；`ranking`、`ranking-dot` 和 `list` 默认启用 `mole-cat`，`line` 和 `cumulative-bars` 默认关闭。启动默认值与运行时进入样式共用 `is_monitor_ranking_style()` 的语义。用户可在 Advanced 控制中切换或关闭附件。内置 Monitor 等待可比较的已接受 interval，并使用已接受的 Token 增量决定 active/idle；Custom Monitor 则使用最新已接受的数据源 observation total，不合成 Token 增量。附件 deadline 只重绘当前 Frame，绝不会发起查询。启用的附件使用 `classic` 主题；高级控制会循环
 全部动画库声明为 Monitor 可用的效果，随后进入 ccuv 本地的`无`。这个临时`无`状态不属于 catalog、不创建 provider
 工作，也不能用于独立动画或 Dashboard 动画 Pane。
 
 Chart Component 需要 Query 与 Result Processing；动画投影不需要。两者共享终端 Frame 与 Painter 基础设施来组合输出，
 但 Animation 不会变成 Chart Component，也不会扩大 chart/provider 的依赖方向。
+
+## Dashboard 组合与持久化
+
+`dashboard.py` 声明内置启动模板；`CLOCK_DASHBOARD_PANELS` 是 `wide-clock`、`narrow-clock` 及 `all` 前导子集共用的四图组合。时钟是独立数字 Animation Pane，包含受信任本地时间状态命令 Overlay。推荐预设选择内容与比例；`all` 是可编辑画廊，不是独立渲染模式。
+
+拓扑使用 `columns` 与前导全宽 `spotlight` Pane 数量；`z` 事务式编辑二者，保留组合、owner 身份与已接受事实。行/列权重向量与新 band 数量兼容时继续保留。Resize 改变 renderer 空间，不改变数据范围，也不自动改变拓扑。
+
+`dashboard_state.py` 提供撤销/重做和 `presets/` 序列化边界共用的声明式状态。用户预设采用 `ccuv.dashboard-presets/v2`；加载会解析已安装 Dataset 引用，并可能执行受信任本地 Dataset 或 Overlay 命令。配置包含 Overlay 来源/显示设置与偏移、附件选择、拓扑和权重；查询结果、观测、凭据、焦点、播放时钟、草稿和有界命令结果历史不持久化。已保存的未知展示样式会校验失败，不会静默迁移。
 
 ## 依赖方向
 

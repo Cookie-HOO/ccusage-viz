@@ -77,6 +77,14 @@ Each Metric still independently owns its unit, aggregation, capabilities,
 defaults, summary, data, display, and source validation. Hosts may use `m/M`
 to cycle same-Group Metrics that support the active chart kind; this only sends
 a normal request with the target `metric_id` and adds no request field.
+Switching preserves compatible query fields rather than applying all target
+startup defaults. ccuv normalizes partition/grouping for the target capability;
+a reported unsupported period, grouping, partition, non-Ranking granularity,
+filter, or Top can trigger a bounded retry using target defaults/capabilities.
+The target commits only after a successful response. Until then the accepted
+Metric and facts remain selected; ultimate failure rolls back to them with an
+error. This transactional switch is distinct from ordinary query replacement.
+
 `sum` permits ccuv to aggregate returned dated facts for Timeline, Stack, and
 Calendar projections. `value` is source-owned: ccuv displays only the exact
 query result and asks the Dataset again whenever a data-affecting range,
@@ -441,9 +449,9 @@ V2 metrics may declare `monitor`. A Monitor metric declares its fixed business
 `window_seconds` and may declare `refresh_interval_seconds`. ccuv's Monitor
 display history remains local and does not alter the metric's business window.
 The existing Dashboard sampling interval remains authoritative; a differing
-declared refresh interval is shown as a warning. Custom Monitor supports bars,
-ranking, and list views. It does not offer `cumulative-bars`, because a fixed
-rolling observation is not a non-overlapping cumulative increment.
+declared refresh interval is shown as a warning. Custom Monitor supports
+`ranking`, `ranking-dot`, `list`, and `line` views. Sum metrics also support
+`cumulative-bars`; value metrics exclude that accumulation view.
 
 Custom Monitor requests contain a timezone-aware `range.end_at`. The Dataset
 calculates its declared fixed window ending there and returns its source-owned
@@ -519,8 +527,11 @@ and `f` edits filters; filters are Advanced for all Dashboard
 chart panes. Focused Dataset charts use the same Quick/Advanced Pane controls as Dashboard.
 Data-affecting partition, grouping, and filter adjustments start a new command
 query; spacing, label coloring, and legend visibility are presentation-only
-(no command request or refresh-baseline advancement), with undo/redo and preset persistence. Source editing
-(`e`) and diagnostic Logs (`L`) are also available. Lowercase `l` cycles the
+(no command request or refresh-baseline advancement), with undo/redo and preset persistence. Replacement
+(`r`) and diagnostic Logs (`L`) are also available. `r` opens the shared type
+chooser: choose Dataset for an installed source or Local command for the
+advanced Dataset ID/command form. Animation's Advanced `e` edits its Overlay,
+not a Dataset source. Lowercase `l` cycles the
 custom Timeline/Stack legend; Ranking uses `below-title` / `hidden`.
 Uppercase `L` is reserved for Logs. Ranking `--label-color` accepts `change`
 (default: highlight any nonzero numeric change), `increase` (theme trend-increase
@@ -540,8 +551,8 @@ bands and renders ordinary labels with no legend.
 A focused Dataset chart continuously refreshes by issuing the selected
 Dataset protocol's chart or monitor requests to its configured command. It does
 not run `ccusage` historical acquisition or watch processing. A data-affecting replacement immediately
-shows the candidate chart title and loading state, without stale facts or a
-`querying` annotation. A same-query refresh failure may retain its accepted
+shows the candidate chart title and loading state with a localized `querying`
+annotation, without stale facts. A same-query refresh failure may retain its accepted
 chart with the custom-source error alongside it. A failed replacement query
 never renders numeric facts from a different selection: ccuv keeps only the
 candidate title/range and the error.
@@ -558,7 +569,7 @@ ccuv dashboard --empty --columns 2 --spotlight 0 \
   --pane 'empty' \
   --pane 'chart timeline --dataset weread' \
   --pane 'empty' \
-  --pane 'animate --style rain'
+  --pane 'animate rain'
 ```
 
 Dashboard presets begin with built-in token-consumption templates, and the
@@ -573,19 +584,24 @@ User names match `^[a-z][a-z0-9-]*$`. They can shadow built-ins: user-first
 resolution loads the saved record, while deleting the user override exposes the
 same-named built-in again. The manager asks before overwriting an existing user
 preset or deleting one. A name is launchable as `ccuv dashboard <name>`; that
-closed form accepts only `--demo`, `--lang`, `--empty`, and `--ccusage-bin` as
-additional options. A missing installed Dataset does not make a preset unavailable;
+closed form accepts only `--demo`, `--lang`, `--empty`, `--ccusage-bin`,
+`--timezone`, `--columns`, `--spotlight`, `--column-weight`, and `--row-weight`
+as additional options. Topology and weights are validated against the resulting
+pane layout; other configuration overrides remain unsupported. A missing installed Dataset does not make a preset unavailable;
 only unreadable, malformed, or unsupported preset storage is unavailable and
 protected from writes.
 
-`dashboard --empty` suppresses default ccusage panes and their default data
-dependencies. It uses the normal default Dashboard layout and fills it with
-`empty` panes; `--grid` or an explicit layout sets their initial count and
-placement. It does not add a clock. Existing `wide-clock` and `narrow-clock`
-presets retain their clock pane. For a named preset, `ccuv dashboard <name>
---empty` preserves that preset's layout, weights, display and cadence settings,
-timezone, demo and safe process configuration, replacing only its panes in memory;
-it never changes the stored preset. A demo-enabled preset remains demo-enabled.
+Without a name, `dashboard --empty` suppresses default ccusage panes and their
+default data dependencies, keeps explicit `--pane` fragments, and appends Empty
+panes until there are at least four panes. More than four explicit panes are not
+truncated. Placement uses `--columns` and `--spotlight` (defaults: 2 and 0), with
+optional `--column-weight` / `--row-weight`; it does not add a clock.
+
+For a named preset, `ccuv dashboard <name> --empty` replaces **every** preset
+pane in memory, including clock/animation panes, with an Empty pane. It preserves
+the preset's pane count, layout, weights, display and cadence settings, timezone,
+demo and safe process configuration, subject to allowed launch overrides; it
+never changes the stored preset. A demo-enabled preset remains demo-enabled.
 
 After a custom Dashboard pane is selected, `v` and `V` cycle forward and backward
 through chart, compact command, full command, data table, and JSON views. The
@@ -725,8 +741,10 @@ absolute date boundaries or change the protocol version.
 }
 ```
 
-`range.start_date` and `range.end_date` are inclusive, resolved, and authoritative graph coverage. `range.period` is the canonical rolling-period spelling (`1w`, `1mo`, and `1y` carry natural week-to-date, month-to-date, and year-to-date intent); it is `null` for a fixed `--since`/`--until` range. A Dataset may use it for source-specific semantics but must not replace the supplied dates. `query` supplies source-side business filters, grouping, and aggregation. ccuv does not send style, theme, density, legend,
-sort order, Top N, Other, pane geometry, or layout.
+`range.start_date` and `range.end_date` are inclusive, resolved, and authoritative graph coverage. `range.period` is the canonical rolling-period spelling (`1w`, `1mo`, and `1y` carry natural week-to-date, month-to-date, and year-to-date intent); it is `null` for a fixed `--since`/`--until` range. A Dataset may use it for source-specific semantics but must not replace the supplied dates. `query` supplies source-side business filters, grouping, and aggregation. V1
+requests do not send Top N. Neither version sends style, theme, density, legend,
+sort order, Other, pane geometry, or layout. V2 historical requests may include
+`query.top` for source coverage, as described above.
 
 V2 historical chart requests additionally carry an explicit top-level
 `chart_kind`. Timeline, Stack, and Calendar continue to use the inclusive dated
@@ -889,7 +907,8 @@ hierarchies. An unsupported grouping, filter, granularity, or combination must
 be rejected rather than weakened or silently changed.
 
 Each non-Ranking chart declaration lists permitted granularities; chart
-declarations also list their grouping dimensions and filters. V2 Ranking may
+declarations also list their grouping dimensions. V1 declares filters in its
+capability manifest; V2 returns them only in response-owned `runtime.filters`. V2 Ranking may
 carry legacy granularity metadata, but ccuv ignores it. Timeline and Stack use total or grouped date series, and Calendar requires an
 ungrouped daily total. V1 Ranking remains dated. V2 Ranking instead returns one
 authoritative scalar `value` per flat or grouped entry and never returns
@@ -954,12 +973,14 @@ message, and one of these stable codes:
 `unsupported` is optional, but a Dataset should include it for every user-correctable
 selection failure. Its exact `field` and requested `value` identify the rejected
 control. In particular, use `{"field": "range.period", "value": "<period>"}`
-when the selected rolling period is unavailable. ccuv then clears an older chart:
-leaving it visible would imply that the period switch did not apply. For every
-other field, ccuv retains a prior accepted chart when one exists and shows the
-warning beside it. Other replacement failures clear prior numeric facts when
-the request-affecting identity differs; the titled candidate error surface then
-shows the current selection without a chart from another query.
+when the selected rolling period is unavailable. Do not infer retention from
+that field name alone: failed replacements with a different data-affecting
+identity hide previous numeric facts, regardless of which control was rejected.
+A same-query refresh may retain accepted facts with the error alongside them.
+A rejected period must never leave a chart implying that the period switch
+succeeded. Related-Metric switching is transactional: ccuv may normalize and
+retry supported target fields, then retains the accepted Metric and facts if the
+target ultimately fails.
 
 Dataset error messages are localized, actionable UI copy. Both variants should
 identify the rejected choice and name supported alternatives where applicable.
@@ -1001,10 +1022,11 @@ Other, layout, and pane position remain presentation-only. Version 1 has no
 overlapping-range merge, interval/range union, completed-result cache, batching,
 or result slicing.
 
-Custom Dashboard panes provide **Source** (`e`). Installed Dataset panes edit
-only chart type and Dataset ID, then revalidate the local installation; arbitrary
-command panes edit Dataset ID and argv through the Tab-navigable form. Enter
-validates the draft and starts a query. A data-affecting replacement immediately
+Custom Dashboard panes use **Replace** (`r`), not a Source (`e`) editor. The
+shared chooser offers installed Datasets with Dataset/Metric/chart-kind selection
+and Local command with an advanced Tab-navigable Dataset ID and command form.
+Enter validates the draft and starts a query. Animation's Advanced `e` remains
+the distinct Overlay editor. A data-affecting replacement immediately
 shows the candidate title and loading state rather than the previous chart. A
 same-query refresh failure may retain accepted facts with its error; a failed
 replacement keeps only the candidate title/range and error. `L` opens bounded
