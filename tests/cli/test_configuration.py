@@ -315,15 +315,14 @@ def test_monitor_accepts_grouping_and_top(dimension: str) -> None:
     assert options.host.interval == 15.0
 
 
-@pytest.mark.parametrize("dimension", ("agent", "model", "project"))
-def test_monitor_grouping_rejects_bars(dimension: str) -> None:
-    with pytest.raises(UsageError) as caught:
-        _to_options(namespace(command="monitor", by=dimension, style="bars"))
-    assert caught.value.key == "error.style_incompatible"
+@pytest.mark.parametrize("style", ("bars", "step", "points", "line-points"))
+def test_monitor_rejects_removed_window_styles(style: str) -> None:
+    with pytest.raises(UsageError):
+        _to_options(namespace(command="monitor", by="model", style=style))
 
 
 def test_demo_monitor_defaults_to_one_second_interval() -> None:
-    options = _to_options(namespace(command="monitor", demo="small", by=None, style="bars"))
+    options = _to_options(namespace(command="monitor", demo="small", by=None, style="ranking"))
     assert options.host.interval == 1.0
     assert options.host.demo_seed is not None
 
@@ -429,42 +428,29 @@ def test_dashboard_accepts_layout_weights_and_tracks_explicit_aliases() -> None:
     assert options.was_explicit("row_weights")
 
 
-def test_dashboard_narrow_clock_reuses_narrow_panes_with_short_clock_row() -> None:
+@pytest.mark.parametrize(
+    ("name", "columns", "spotlight", "weights"),
+    (("narrow-clock", 1, 0, (1, 9, 5, 5, 5)), ("wide-clock", 2, 1, (2, 18, 10))),
+)
+def test_dashboard_clock_presets_use_the_clock_composition(
+    name: str, columns: int, spotlight: int, weights: tuple[int, ...]
+) -> None:
     parser = build_parser(load_translator("en"))
+    clock = _to_options(parser.parse_args(["dashboard", name]))
 
-    narrow = _to_options(parser.parse_args(["dashboard", "narrow"]))
-    narrow_clock = _to_options(parser.parse_args(["dashboard", "narrow-clock"]))
-
-    assert isinstance(narrow_clock.panes[0], AnimationPaneConfig)
-    assert narrow_clock.panes[0].animation.style == "digital-clock"
-    assert narrow_clock.panes[0].overlay.position == "bottom-right"
-    assert tuple(pane.chart for pane in narrow_clock.panes[1:]) == tuple(
-        pane.chart for pane in narrow.panes
-    )
-    assert narrow_clock.panes[-1].attachment_style == "mole-cat"
-    assert narrow.panes[-1].attachment_style == "mole-cat"
-    assert (narrow_clock.host.columns, narrow_clock.host.spotlight) == (1, 0)
-    assert narrow_clock.host.row_weights == (6, 14, 14, 12)
-    assert narrow_clock.host.style == "framed"
-
-
-def test_dashboard_wide_clock_reuses_wide_panes_below_compact_digital_clock_row() -> None:
-    parser = build_parser(load_translator("en"))
-
-    wide = _to_options(parser.parse_args(["dashboard", "wide"]))
-    wide_clock = _to_options(parser.parse_args(["dashboard", "wide-clock"]))
-
-    assert isinstance(wide_clock.panes[0], AnimationPaneConfig)
-    assert wide_clock.panes[0].animation.style == "digital-clock"
-    assert wide_clock.panes[0].overlay.position == "bottom-right"
-    assert tuple(pane.chart for pane in wide_clock.panes[1:]) == tuple(
-        pane.chart for pane in wide.panes
-    )
-    assert wide_clock.panes[-1].attachment_style == "mole-cat"
-    assert wide.panes[-1].attachment_style == "mole-cat"
-    assert (wide_clock.host.columns, wide_clock.host.spotlight) == (2, 1)
-    assert wide_clock.host.row_weights == (5, 15, 14)
-    assert wide_clock.host.style == "framed"
+    assert isinstance(clock.panes[0], AnimationPaneConfig)
+    assert clock.panes[0].animation.style == "digital-clock"
+    assert clock.panes[0].overlay.position == "bottom-right"
+    assert clock.panes[0].overlay.command == "ccuv text time-state --run"
+    assert [pane.chart.presentation.style for pane in clock.panes[1:]] == [
+        "line-points",
+        "dot",
+        "cumulative-bars",
+        "ranking-dot",
+    ]
+    assert (clock.host.columns, clock.host.spotlight) == (columns, spotlight)
+    assert clock.host.row_weights == weights
+    assert clock.host.style == "split"
 
 
 def test_dashboard_single_keeps_only_the_wide_clock_analog_pane() -> None:

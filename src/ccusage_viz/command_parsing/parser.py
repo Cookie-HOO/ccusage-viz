@@ -47,7 +47,7 @@ def _add_presentation(parser: argparse.ArgumentParser, tr: Translator, command: 
         "--style",
         choices=COMMAND_STYLES[command],
         default=DEFAULT_STYLES[command],
-        help=tr.text("help.style"),
+        help=tr.text("help.monitor_style" if command == "monitor" else "help.style"),
     )
     parser.add_argument(
         "--density",
@@ -162,7 +162,7 @@ def _add_tui(parser: argparse.ArgumentParser, tr: Translator) -> None:
         dest="dashboard_style",
         choices=DASHBOARD_STYLES,
         default="split",
-        help=tr.text("help.style"),
+        help=tr.text("help.dashboard_style"),
     )
     parser.add_argument(
         "--demo",
@@ -187,18 +187,29 @@ def _add_tui(parser: argparse.ArgumentParser, tr: Translator) -> None:
 
 
 def _add_custom_history(parser: argparse.ArgumentParser, tr: Translator, command: str) -> None:
-    parser.add_argument("--dataset", required=True, metavar="ID")
-    parser.add_argument("--command", dest="command_text", metavar="TEXT")
+    parser.add_argument("--dataset", required=True, metavar="ID", help=tr.text("help.dataset_id"))
+    parser.add_argument(
+        "--command", dest="command_text", metavar="TEXT", help=tr.text("help.dataset_command")
+    )
     parser.add_argument("--period", help=tr.text("help.period"))
     parser.add_argument("--since", help=tr.text("help.since"))
     parser.add_argument("--until", help=tr.text("help.until"))
     parser.add_argument(
-        "--filter", dest="custom_filters", action="append", default=[], metavar="ID=OPTION"
+        "--filter",
+        dest="custom_filters",
+        action="append",
+        default=[],
+        metavar="ID=OPTION",
+        help=tr.text("help.dataset_filter"),
     )
-    parser.add_argument("--group-by")
+    parser.add_argument("--group-by", help=tr.text("help.dataset_group_by"))
     if command in {"timeline", "stack"}:
-        parser.add_argument("--granularity", choices=GRANULARITIES, default="day")
-        parser.add_argument("--weekdays", choices=WEEKDAY_MODES, default="show")
+        parser.add_argument(
+            "--granularity", choices=GRANULARITIES, default="day", help=tr.text("help.granularity")
+        )
+        parser.add_argument(
+            "--weekdays", choices=WEEKDAY_MODES, default="show", help=tr.text("help.weekdays")
+        )
     if command in {"timeline", "ranking"}:
         parser.add_argument("--top", type=int, default=None, help=tr.text("help.top"))
         parser.add_argument(
@@ -220,8 +231,7 @@ def _add_monitor(parser: argparse.ArgumentParser, tr: Translator) -> None:
     parser.add_argument("--model", action="append", default=[], help=tr.text("help.model"))
     parser.add_argument("--project", action="append", default=[], help=tr.text("help.project"))
     _add_presentation(parser, tr, "monitor")
-    # Grouped monitor views need a line-compatible default rather than the
-    # ungrouped Total mode's bar default.
+    # Materialization selects the first compatible style for the grouping.
     parser.set_defaults(style=None)
 
 
@@ -239,14 +249,21 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     chart.set_subcommand_choices(_TUI_COMMANDS)
 
     def add_custom_source_arguments(chart_parser: argparse.ArgumentParser, command: str) -> None:
-        chart_parser.add_argument("--dataset", metavar="ID")
-        chart_parser.add_argument("--metric", metavar="ID")
-        chart_parser.add_argument("--command", dest="command_text", metavar="TEXT")
+        chart_parser.add_argument("--dataset", metavar="ID", help=tr.text("help.dataset_id"))
+        chart_parser.add_argument("--metric", metavar="ID", help=tr.text("help.dataset_metric"))
         chart_parser.add_argument(
-            "--filter", dest="custom_filters", action="append", default=[], metavar="ID=OPTION"
+            "--command", dest="command_text", metavar="TEXT", help=tr.text("help.dataset_command")
         )
-        chart_parser.add_argument("--group-by")
-        chart_parser.add_argument("--partition-by")
+        chart_parser.add_argument(
+            "--filter",
+            dest="custom_filters",
+            action="append",
+            default=[],
+            metavar="ID=OPTION",
+            help=tr.text("help.dataset_filter"),
+        )
+        chart_parser.add_argument("--group-by", help=tr.text("help.dataset_group_by"))
+        chart_parser.add_argument("--partition-by", help=tr.text("help.dataset_partition_by"))
         if command == "monitor":
             chart_parser.add_argument(
                 "--other", choices=OTHER_MODES, default="show", help=tr.text("help.other")
@@ -254,7 +271,10 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
 
     for command in _TUI_COMMANDS:
         chart_parser = chart_subparsers.add_parser(
-            command, help=tr.text(f"help.{command}"), description=tr.text(f"help.{command}")
+            command,
+            help=tr.text(f"help.{command}"),
+            description=tr.text(f"help.{command}"),
+            epilog=tr.text("help.chart"),
         )
         if command == "monitor":
             _add_monitor(chart_parser, tr)
@@ -289,7 +309,10 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
         add_custom_source_arguments(chart_parser, command)
 
     tui = subparsers.add_parser(
-        "dashboard", help=tr.text("help.dashboard"), description=tr.text("help.dashboard")
+        "dashboard",
+        help=tr.text("help.dashboard"),
+        description=tr.text("help.dashboard"),
+        epilog=tr.text("help.dashboard_overrides"),
     )
     tui.add_argument(
         "preset",
@@ -323,11 +346,22 @@ def build_parser(tr: Translator) -> argparse.ArgumentParser:
     dataset.add_argument("--lang", choices=("en", "zh"), help=tr.text("help.lang"))
     dataset_subparsers = dataset.add_subparsers(dest="dataset_command", metavar="COMMAND")
     dataset.set_subcommand_choices(_DATASET_COMMANDS)
-    dataset_subparsers.add_parser(_DATASET_COMMANDS[0], help=tr.text("help.dataset_list"))
-    dataset_local = dataset_subparsers.add_parser(
-        _DATASET_COMMANDS[1], help="Register a local Dataset command"
+    dataset_subparsers.add_parser(
+        _DATASET_COMMANDS[0],
+        help=tr.text("help.dataset_list"),
+        description=tr.text("help.dataset_list"),
     )
-    dataset_local.add_argument("command_argv", nargs=argparse.REMAINDER, metavar="COMMAND")
+    dataset_local = dataset_subparsers.add_parser(
+        _DATASET_COMMANDS[1],
+        help=tr.text("help.dataset_add_local"),
+        description=tr.text("help.dataset_add_local"),
+    )
+    dataset_local.add_argument(
+        "command_argv",
+        nargs=argparse.REMAINDER,
+        metavar="COMMAND",
+        help=tr.text("help.dataset_local_command"),
+    )
 
     animate = subparsers.add_parser(
         "animate", help=tr.text("help.animate"), description=tr.text("help.animate")

@@ -378,7 +378,13 @@ def paint(session: TuiSession, *, force: bool = False, animation_only: bool = Fa
                         compose_frame(
                             "\n".join(rows),
                             session.translator.text("status.custom_logs_title"),
-                            (session.translator.text("status.custom_logs_controls"),),
+                            (
+                                session.translator.text(
+                                    "status.custom_logs_controls"
+                                    if records
+                                    else "status.custom_logs_empty_controls"
+                                ),
+                            ),
                             height=interior_height,
                         ).rows
                     )
@@ -394,7 +400,11 @@ def paint(session: TuiSession, *, force: bool = False, animation_only: bool = Fa
                     empty=session.translator.text("status.overlay_history_empty"),
                 )
                 history_controls = controls_line(
-                    session.translator.text("status.overlay_history_dashboard_controls"),
+                    session.translator.text(
+                        "status.overlay_history_dashboard_controls"
+                        if pane.overlay.history
+                        else "status.overlay_history_dashboard_empty_controls"
+                    ),
                     width=interior_width,
                     color=terminal.color,
                 )

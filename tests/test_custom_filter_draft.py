@@ -86,9 +86,9 @@ def test_custom_filter_help_lists_every_active_shortcut() -> None:
         "Custom filter help",
         "←/→ switch filter",
         "↑/↓ or j/k select",
-        "/ search · Type · Backspace · Enter done · Esc clear",
+        "/ search · Type (h inserts text) · DEL/Ctrl-H delete · Enter done · Esc clears search first",
         "Space toggle · c clear current · C clear all · 1/2/3 columns",
-        "Enter apply · Esc cancel",
+        "Enter apply · Esc clears search first, then Esc cancels",
         "h/Esc back",
     ]
 
@@ -309,7 +309,7 @@ def test_custom_filter_help_ignores_inputs_and_preserves_the_complete_draft() ->
     assert "↑/↓ or j/k select" in help_body
     assert "/ search" in help_body
     assert "Space toggle · c clear current · C clear all" in help_body
-    assert "Enter apply · Esc cancel" in help_body
+    assert "Enter apply · Esc clears search first" in help_body
 
 
 def test_custom_filter_editor_pasted_ctrl_c_raises_keyboard_interrupt() -> None:

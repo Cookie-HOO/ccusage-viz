@@ -37,7 +37,7 @@ def record(
 def options(
     *,
     by: str | None = None,
-    style: str = "bars",
+    style: str = "ranking",
     window_seconds: int = 300,
     top: int | None = None,
     filters: Filters | None = None,

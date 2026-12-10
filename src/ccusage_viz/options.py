@@ -58,14 +58,10 @@ COMMAND_STYLES = {
     "stack": ("stacked", "stacked-pattern", "grouped", "grouped-thin", "normalized"),
     "ranking": ("dot", "bar", "dots", "list"),
     "monitor": (
-        "bars",
-        "line",
-        "step",
-        "points",
-        "line-points",
         "ranking",
         "ranking-dot",
         "list",
+        "line",
         "cumulative-bars",
     ),
 }
@@ -173,7 +169,7 @@ class MonitorConfig:
     kind: Literal["monitor"]
     window_seconds: int
     filters: Filters = Filters()
-    presentation: ChartPresentation = ChartPresentation(style="bars")
+    presentation: ChartPresentation = ChartPresentation(style="ranking")
     by: Dimension | None = None
     top: int | None = None
     project_aggregation: ProjectAggregation = "name"
@@ -416,8 +412,6 @@ def compatible_styles(command: str, by: str | None) -> tuple[str, ...]:
     styles = COMMAND_STYLES[command]
     if command == "timeline" and by is not None:
         return tuple(style for style in styles if style != "area")
-    if command == "monitor" and by is not None:
-        return tuple(style for style in styles if style != "bars")
     return styles
 
 
@@ -430,13 +424,13 @@ def is_monitor_ranking_style(style: str) -> bool:
 
 
 def default_monitor_attachment_style(chart: object) -> str | None:
-    """Enable Mole Cat for Monitor ranking/list defaults, but not other views."""
+    """Enable Mole Cat for Monitor ranking-style/list defaults, but not other views."""
 
     return (
         "mole-cat"
         if isinstance(chart, (MonitorConfig, CustomChartConfig))
         and chart.kind == "monitor"
-        and chart.presentation.style in {"ranking", "list"}
+        and chart.presentation.style in {"ranking", "ranking-dot", "list"}
         else None
     )
 
@@ -542,8 +536,6 @@ def adjust_chart(chart: ChartConfig, key: str, *, demo: bool = False) -> ChartCo
                 ),
             ),
         )
-    if key == "c" and isinstance(chart, StackConfig) and chart.by == "composition":
-        return replace(chart, cache=_cycle(CACHE_MODES, chart.cache, 1))
     if key in {"b", "B"} and isinstance(
         chart, (TimelineConfig, StackConfig, RankingConfig, MonitorConfig)
     ):

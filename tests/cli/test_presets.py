@@ -86,8 +86,8 @@ def test_bare_dashboard_is_equivalent_to_wide_clock_preset() -> None:
         pane.chart.kind for pane in bare.panes[1:] if isinstance(pane, ChartPaneConfig)
     ) == (
         "timeline",
-        "stack",
         "ranking",
+        "monitor",
         "monitor",
     )
 
@@ -154,15 +154,28 @@ def test_dashboard_narrow_and_all_presets_expand_to_concrete_state() -> None:
     assert narrow.panes[2].chart.top == 3
     assert all("--top" not in panel for panel in DASHBOARD_PRESETS["narrow"].panels)
 
-    assert len(all_panes.panes) == 10
+    assert len(all_panes.panes) == 16
     assert (all_panes.host.columns, all_panes.host.spotlight) == (2, 0)
     assert all_panes.host.style == "split"
-    assert all("--top" not in panel for panel in DASHBOARD_PRESETS["all"].panels)
-    assert {pane.chart.presentation.density for pane in all_panes.panes} == {"minimal"}
-    assert all_panes.panes[5].chart.kind == "stack"
-    assert all_panes.panes[5].chart.presentation.style == "grouped-thin"
-    assert all_panes.panes[5].chart.presentation.theme == "contrast"
-    assert len({pane.chart.presentation.theme for pane in all_panes.panes}) > 3
+    assert isinstance(all_panes.panes[0], AnimationPaneConfig)
+    assert all_panes.panes[0].animation.style == "digital-clock"
+    assert all_panes.panes[0].overlay.command == "ccuv text time-state --run"
+    assert tuple(pane.chart.kind for pane in all_panes.panes[1:5]) == (
+        "timeline",
+        "ranking",
+        "monitor",
+        "monitor",
+    )
+    assert [pane.chart.presentation.style for pane in all_panes.panes[1:5]] == [
+        "line-points",
+        "dot",
+        "cumulative-bars",
+        "ranking-dot",
+    ]
+    assert all_panes.panes[4].attachment_style == "mole-cat"
+    assert all_panes.panes[5].chart.presentation.style == "stem"
+    assert {pane.chart.presentation.density for pane in all_panes.panes[5:]} == {"minimal"}
+    assert len({pane.chart.presentation.theme for pane in all_panes.panes[5:]}) > 3
 
 
 @pytest.mark.parametrize(

@@ -185,9 +185,7 @@ def _custom_chart_from_namespace(
         raise UsageError("error.top_positive")
     if top is not None and group_by is None:
         raise UsageError("error.top_requires_by")
-    style = namespace.style or (
-        "points" if kind == "monitor" else compatible_styles(kind, group_by)[0]
-    )
+    style = namespace.style or compatible_styles(kind, group_by)[0]
     if style not in compatible_styles(kind, group_by):
         raise UsageError("error.style_incompatible", style=style, mode=group_by or "total")
     date_range = resolve_date_range(

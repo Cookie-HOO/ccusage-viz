@@ -246,10 +246,10 @@ def test_concise_monitor_command_uses_grouped_effective_defaults() -> None:
         f"ccuv chart monitor --by model --timezone {grouped.host.timezone}"
     )
     non_default = _to_options(
-        parser.parse_args(["chart", "monitor", "--by", "model", "--top", "4", "--style", "points"])
+        parser.parse_args(["chart", "monitor", "--by", "model", "--top", "4", "--style", "line"])
     )
     assert format_command(non_default).endswith(
-        f"--timezone {non_default.host.timezone} --style points"
+        f"--timezone {non_default.host.timezone} --style line"
     )
     assert "--by model --top 4" in format_command(non_default)
 
@@ -286,7 +286,10 @@ def test_monitor_copy_keeps_startup_selection() -> None:
             by="model",
         ),
     )
-    assert format_command(launch) == "ccuv chart monitor --by model --agent claude --model sonnet"
+    assert (
+        format_command(launch)
+        == "ccuv chart monitor --by model --agent claude --model sonnet --style line"
+    )
 
 
 def test_full_command_preserves_implicit_until_semantics() -> None:

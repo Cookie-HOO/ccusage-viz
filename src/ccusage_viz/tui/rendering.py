@@ -531,7 +531,7 @@ def _append_monitor_attachment(
     now: float,
     translator: Translator,
 ) -> str:
-    """Append a pane-local rain attachment below viable ranking/list monitors."""
+    """Append a pane-local rain attachment below viable ranking-style/list monitors."""
     if not isinstance(pane.component, MonitorComponent):
         return body
     attachment = pane.attachment

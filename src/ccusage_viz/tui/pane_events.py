@@ -658,7 +658,7 @@ def handle_pane_adjustment(session: TuiSession, event: object, key: object, *, n
                     if (
                         pane.attachment is not None
                         and config.presentation.style != previous.presentation.style
-                        and config.presentation.style in {"ranking", "list"}
+                        and is_monitor_ranking_style(config.presentation.style)
                     ):
                         pane.attachment.set_style(
                             animation_spec("mole-cat", target="monitor"), time.monotonic()
@@ -972,7 +972,7 @@ def handle_pane_adjustment(session: TuiSession, event: object, key: object, *, n
                     and isinstance(base.chart, MonitorConfig)
                     and isinstance(updated.chart, MonitorConfig)
                     and updated.chart.presentation.style != base.chart.presentation.style
-                    and updated.chart.presentation.style in {"ranking", "list"}
+                    and is_monitor_ranking_style(updated.chart.presentation.style)
                 ):
                     pane.attachment.set_style(
                         animation_spec("mole-cat", target="monitor"), time.monotonic()

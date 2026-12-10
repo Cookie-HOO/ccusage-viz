@@ -466,7 +466,7 @@ class CustomMonitorComponent:
             return len(self.distribution_model(apply_top=False).series)
         observations = (
             ((self.history[-1].observation,) if self.history else ())
-            if config.presentation.style in {"ranking", "list"}
+            if is_monitor_ranking_style(config.presentation.style)
             else self._display_observations()
         )
         return len({group.id for observation in observations for group in observation.groups})

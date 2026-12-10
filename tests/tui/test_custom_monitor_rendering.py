@@ -291,7 +291,7 @@ def test_custom_monitor_cycles_only_native_compatible_presentations() -> None:
         chart = tui_custom_adjustments._adjust_custom_monitor_chart(chart, "s")
         styles.append(chart.presentation.style)
 
-    assert styles == ["step", "points", "line-points", "ranking"]
+    assert styles == ["ranking-dot", "list", "line", "cumulative-bars"]
 
 
 def test_custom_monitor_dashboard_context_hides_upper_right_axes_and_stabilizes_zero_values() -> (
@@ -318,7 +318,7 @@ def test_custom_value_monitor_excludes_cumulative_bars() -> None:
         chart = tui_custom_adjustments._adjust_custom_monitor_chart(chart, "s", aggregation="value")
         styles.append(chart.presentation.style)
 
-    assert styles == ["step", "points", "line-points", "ranking"]
+    assert styles == ["ranking-dot", "list", "line", "ranking"]
 
 
 def test_custom_monitor_window_control_reprojects_without_query_configuration() -> None:

@@ -109,7 +109,7 @@ def test_catalogs_have_the_same_keys_and_placeholders() -> None:
         "status.tui_help_content_insert",
         "status.tui_help_structure_move",
         "status.tui_help_layout_chooser",
-        "status.tui_help_grid_editor",
+        "status.tui_help_layout_draft",
         "status.tui_help_tip",
         "status.tui_help_text_navigation",
         "status.tui_help_editor_title",
@@ -219,12 +219,15 @@ def test_catalogs_have_the_same_keys_and_placeholders() -> None:
     assert "trailing periods" not in EN_MESSAGES["status.tui_help_mode_pages_detail"]
     assert "Dashboard 子图调整" in ZH_MESSAGES["status.tui_help_mode_pages_detail"]
     assert "尾随周期" not in ZH_MESSAGES["status.tui_help_mode_pages_detail"]
-    assert "p/P advance / reverse" in EN_MESSAGES["status.tui_help_parameter_period"]
+    assert "p/P wrap forward/backward" in EN_MESSAGES["status.tui_help_parameter_period"]
+    assert "Ranking also offers 1d and all" in EN_MESSAGES["status.tui_help_parameter_period"]
     assert (
         "P cycles project label detail"
         not in EN_MESSAGES["status.tui_help_parameter_project_label_context"]
     )
-    assert "p/P 在当前粒度预设中向前/向后" in ZH_MESSAGES["status.tui_help_parameter_period"]
+    assert "1d" in ZH_MESSAGES["status.tui_help_parameter_period"]
+    assert "all" in ZH_MESSAGES["status.tui_help_parameter_period"]
+    assert "当前粒度预设" not in ZH_MESSAGES["status.tui_help_parameter_period"]
     assert (
         "P 切换项目名称细节" not in ZH_MESSAGES["status.tui_help_parameter_project_label_context"]
     )

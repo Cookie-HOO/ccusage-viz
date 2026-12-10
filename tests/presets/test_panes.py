@@ -127,7 +127,7 @@ def test_round_trip_preserves_monitor_attachment_configuration() -> None:
                 "monitor",
                 CustomCommandSource("reader", ("reader",)),
                 RANGE,
-                presentation=ChartPresentation(style="points"),
+                presentation=ChartPresentation(style="ranking"),
             ),
             attachment_style="snow",
             attachment_theme="nord",

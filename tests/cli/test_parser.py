@@ -12,7 +12,7 @@ from ccusage_viz.render.palette import COLOR_SCHEMES
 @pytest.mark.parametrize(
     ("language", "command", "description"),
     [
-        ("en", "timeline", "Render daily token usage as a line chart"),
+        ("en", "timeline", "Render token usage over time in a focused, headerless Dashboard"),
         ("zh", "calendar", "将每日 Token 用量绘制为日历热力图"),
     ],
 )
@@ -150,11 +150,10 @@ def test_all_commands_accept_themes() -> None:
         ("ranking", "bar"),
         ("ranking", "dot"),
         ("ranking", "dots"),
-        ("monitor", "bars"),
+        ("monitor", "ranking"),
+        ("monitor", "ranking-dot"),
+        ("monitor", "list"),
         ("monitor", "line"),
-        ("monitor", "step"),
-        ("monitor", "points"),
-        ("monitor", "line-points"),
         ("monitor", "cumulative-bars"),
         ("monitor", "ranking"),
         ("monitor", "ranking-dot"),
@@ -175,7 +174,7 @@ def test_root_help_lists_localized_subcommand_summaries(
         parser.parse_args(["--help"])
     assert caught.value.code == 0
     output = capsys.readouterr().out
-    assert "绘制独立图表" in output
+    assert "单 Pane Dashboard 中绘制图表" in output
     assert "animate" in output
 
 

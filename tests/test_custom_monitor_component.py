@@ -323,27 +323,19 @@ def test_custom_monitor_heading_metadata_rejects_unresolved_title_without_id_fal
 
 def test_value_metrics_exclude_cumulative_bars() -> None:
     assert custom_monitor_styles("sum") == (
-        "bars",
-        "line",
-        "step",
-        "points",
-        "line-points",
         "ranking",
         "ranking-dot",
         "list",
+        "line",
         "cumulative-bars",
     )
     assert custom_monitor_styles("value") == (
-        "bars",
-        "line",
-        "step",
-        "points",
-        "line-points",
         "ranking",
         "ranking-dot",
         "list",
+        "line",
     )
-    assert "bars" not in custom_monitor_styles("sum", "model")
+    assert custom_monitor_styles("sum", "model") == custom_monitor_styles("sum")
 
 
 def test_value_metric_normalizes_restored_cumulative_style() -> None:

@@ -391,7 +391,8 @@ def test_tui_adjustment_footer_separates_dashboard_management() -> None:
     assert "f edit filters" in timeline_advanced
     assert "project aggregation" not in timeline_advanced
     assert "project labels" not in timeline_advanced
-    assert "c cache mode" in stack_advanced
+    assert "c cache mode" not in stack_advanced
+    assert not _adjustment_key_supported("stack", "advanced", "c")
     assert not _adjustment_key_supported("timeline", "quick", "k")
     assert _adjustment_key_supported("timeline", "advanced", "k")
     assert not _adjustment_key_supported("timeline", "advanced", "A", chart=timeline_chart)
