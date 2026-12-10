@@ -2,7 +2,7 @@
 
 [简体中文](roadmap.zh-CN.md)
 
-`ccusage-viz` is currently at **0.3.5**. This roadmap describes public product
+`ccusage-viz` is currently at **0.4.3**. See the [0.4.3 release notes](versioning.md#043). This roadmap describes public product
 contracts and the prioritized requirement pool, not private implementation
 plans.
 
@@ -14,7 +14,7 @@ plans.
   attachments. Animations remain presentation-only and do not change token or
   Dataset data semantics.
 
-## Current 0.3.x line
+## Current 0.4.x line
 
 - `0.3.0` makes Custom Dataset a first-class public data-source capability with
   discovery, installation, developer contracts, Dashboard interaction, V2
@@ -30,7 +30,14 @@ plans.
   unchanged until correctness, invalidation, and source-specific semantics are
   validated.
 
+The 0.4.3 patch simplifies Monitor presentation, unifies ranking attachments,
+refreshes clock/gallery presets, and fixes the year-summary localization crash.
+It introduces no collector, new data source, or completed-result cache.
+
 ## Requirement pool
+
+- Propagate the selected timezone consistently into the native Dashboard Token
+  Header; its current machine-local date path is a [known limitation](known-issues.md#dashboard-token-header-can-disagree-with-the-selected-timezone).
 
 - **Resumable Custom Monitor Metric switching:** after a user switches away
   from a previously visited related Metric, keep its sampling stream active

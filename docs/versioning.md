@@ -6,6 +6,88 @@
 - **Minor (`0.x.0`)**: substantial new user-facing capabilities or source integrations before 1.0.
 - Before `1.0`, public interfaces may still change between releases.
 
+## 0.4.3
+
+This patch simplifies default Dashboard composition and Monitor presentation,
+fixes a year-summary crash, and reconciles current documentation with the public
+CLI. Built-in Token
+calculations, Dataset protocol identifiers, and query/retention contracts are
+unchanged; no collector or completed-result cache is introduced.
+
+### Monitor presentation and animation
+
+- Monitor defaults to `ranking` with the Mole Cat attachment. `ranking-dot` and
+  `list` also enable that attachment by default, for native and Custom Panes;
+  switching into any of these styles at runtime enables/restores the default
+  attachment. Animation stays presentation-only and runs within available Pane
+  space; native activity waits for a comparable accepted sampling interval.
+- The selectable cycle is `ranking`, `ranking-dot`, `list`, `line`, and
+  `cumulative-bars`. Remove the redundant rolling-window styles `bars`, `step`,
+  `points`, and `line-points`; `line` remains the single throughput trend.
+  Custom value metrics continue to exclude cumulative bars.
+- Custom Monitor `ranking-dot` Top extent uses the latest accepted observation,
+  consistently with the other ranking-like views, rather than retained trend
+  history.
+
+### Clock presets and editable gallery
+
+- `wide-clock` and `narrow-clock` share four charts below their digital clock
+  and bottom-right time-state command Overlay: a Nord 14-day `line-points`
+  Timeline, a Gruvbox 14-day project `dot` Ranking (Top 11), a Classic model
+  `cumulative-bars` Monitor (Top 3), and a Dracula model `ranking-dot` Monitor
+  (Top 3, with Mole Cat). Both Monitors start with a 1h observation window and
+  the cumulative chart retains its separate local-day bucket semantics.
+- `narrow-clock` uses one column with row proportions `1:9:5:5:5`;
+  `wide-clock` keeps two columns below one full-width clock, with row
+  proportions `1:9:5` (normalized by the layout engine to `2:18:10`). Both use
+  `split` chrome and compact chart density.
+- `all` becomes a 16-Pane editable gallery containing the complete clock/four-chart
+  composition plus additional Timeline, Calendar, Ranking, Stack, and Monitor
+  examples. Remove, replace, reorder, and resize its Panes, then save a personal
+  Dashboard. It includes every retained Monitor style, not every possible
+  effect/theme/parameter combination.
+
+### Year-summary crash fix
+
+- Add the missing English and Chinese `summary.year_over_year.year` messages.
+  Switching the Dashboard Header summary to `year` previously could terminate
+  the TUI when rendering a ready, pending, or failed annual comparison. This is
+  a localization-key defect, not proof of missing user history; regressions
+  cover all three comparison states in both languages.
+- This fix does **not** address the separate native Header timezone limitation;
+  see [known issues](known-issues.md#dashboard-token-header-can-disagree-with-the-selected-timezone).
+
+### CLI and contextual Help
+
+- Correct Dataset `list`/`add-local` help routing and `--lang=...` detection;
+  add localized Dataset option descriptions and accurate chart, period,
+  animation-default, and named-preset guidance.
+- TUI Help reflects browse, text, empty, animation, layout-draft, and Monitor
+  contexts; remove obsolete Grid actions and describe cumulative day/bucket
+  controls. Overlay-editor `?` closes its Help as advertised, and Help scrolling
+  uses the rendered content width. Remove Stack's cache-switching binding and
+  shortcut mutation: `--cache combined|split` is startup-only; global `c` always
+  toggles controls.
+- Add a principles summary before the existing detailed design-philosophy
+  categories, retaining their structure and correcting inaccurate exceptions.
+
+### Documentation and compatibility
+
+- Reconcile current README, usage, architecture, design philosophy, Dataset
+  guides, protocol, roadmap, and screenshot recipes with the focused-Dashboard
+  Host, columns/spotlight topology, actual preset overrides, empty-pane behavior,
+  Metric-switch normalization, and source-owned result acceptance. Historical
+  specifications and prior release notes remain historical records.
+- Removed Monitor styles are rejected in explicit CLI commands and saved preset
+  presentations; there is no automatic fallback or migration. Update old
+  commands/presets explicitly. Historical Timeline `step`, `points`, and
+  `line-points` are unaffected. Existing saved configurations keep their
+  declarative content and explicit attachment choices; changing built-in
+  templates does not rewrite user presets or overwrite a same-named user preset.
+- `term-animate` remains locked to 0.1.2 with requirement `>=0.1.2,<0.2.0`;
+  no animation-library upgrade accompanies this patch. Preset schema remains
+  `ccuv.dashboard-presets/v2`.
+
 ## 0.4.2
 
 `0.4.2` is a patch release refining Dataset chart presentation and fixing Custom
